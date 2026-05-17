@@ -1,0 +1,184 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --sidebar-width: 260px;
+  }
+
+  * {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-surface-950 text-white font-sans;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { @apply bg-transparent; }
+  ::-webkit-scrollbar-thumb { @apply bg-white/10 rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-white/20; }
+}
+
+@layer components {
+  .card {
+    @apply bg-white/5 border border-white/10 rounded-2xl backdrop-blur-sm;
+  }
+
+  .card-hover {
+    @apply card transition-all duration-200 hover:bg-white/10 hover:border-white/20 hover:shadow-lg;
+  }
+
+  .btn-primary {
+    @apply bg-brand-600 hover:bg-brand-500 text-white font-medium px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 text-sm;
+  }
+
+  .btn-secondary {
+    @apply bg-white/10 hover:bg-white/15 text-white/80 hover:text-white font-medium px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 text-sm border border-white/10;
+  }
+
+  .btn-danger {
+    @apply bg-red-500/20 hover:bg-red-500/30 text-red-400 hover:text-red-300 font-medium px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 text-sm border border-red-500/20;
+  }
+
+  .input {
+    @apply bg-white/10 border border-white/10 rounded-xl px-3 py-2 text-white placeholder-white/30 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500/50 transition-all duration-150 w-full;
+  }
+
+  .select {
+    @apply input appearance-none cursor-pointer;
+  }
+
+  .label {
+    @apply text-xs font-medium text-white/50 uppercase tracking-wider mb-1.5 block;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-hard {
+    @apply badge bg-red-500/20 text-red-400 border border-red-500/30;
+  }
+
+  .badge-soft {
+    @apply badge bg-blue-500/20 text-blue-400 border border-blue-500/30;
+  }
+
+  .page-title {
+    @apply font-display text-2xl font-bold text-white;
+  }
+
+  .section-title {
+    @apply font-display text-lg font-semibold text-white;
+  }
+}
+
+/* FullCalendar dark theme overrides */
+.fc {
+  --fc-border-color: rgba(255,255,255,0.08);
+  --fc-button-bg-color: rgba(255,255,255,0.08);
+  --fc-button-border-color: rgba(255,255,255,0.1);
+  --fc-button-hover-bg-color: rgba(255,255,255,0.15);
+  --fc-button-hover-border-color: rgba(255,255,255,0.2);
+  --fc-button-active-bg-color: #4c6ef5;
+  --fc-today-bg-color: rgba(92,124,250,0.1);
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: transparent;
+  --fc-list-event-hover-bg-color: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.85);
+  font-family: 'DM Sans', sans-serif;
+}
+
+.fc .fc-toolbar-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.fc .fc-button {
+  border-radius: 10px;
+  font-size: 0.8rem;
+  padding: 6px 12px;
+  font-weight: 500;
+}
+
+.fc .fc-col-header-cell {
+  background: rgba(255,255,255,0.03);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255,255,255,0.5);
+}
+
+.fc .fc-timegrid-slot {
+  height: 3rem;
+}
+
+.fc .fc-event {
+  border-radius: 8px;
+  border: none;
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.fc .fc-timegrid-now-indicator-line {
+  border-color: #5c7cfa;
+}
+
+/* Rule builder drag styles */
+.rule-block {
+  user-select: none;
+  cursor: grab;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rule-block:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+}
+
+.rule-block:active {
+  cursor: grabbing;
+  transform: scale(1.02);
+}
+
+.rule-block.dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+}
+
+.drop-zone {
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.drop-zone.drag-over {
+  background: rgba(92,124,250,0.1);
+  border-color: rgba(92,124,250,0.5);
+}
+
+/* Animations */
+.animate-fade-in { animation: fadeIn 0.3s ease-out; }
+.animate-slide-up { animation: slideUp 0.3s ease-out; }
+.animate-scale-in { animation: scaleIn 0.2s ease-out; }
+
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.95) } to { opacity: 1; transform: scale(1) } }
+
+/* Grid shimmer loading */
+.shimmer {
+  background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0 }
+  100% { background-position: 200% 0 }
+}

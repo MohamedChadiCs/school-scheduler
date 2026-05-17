@@ -1,0 +1,261 @@
+import { useEffect, useState } from 'react';
+import { Play, Trash2, CheckCircle, AlertTriangle, RefreshCw, Plus } from 'lucide-react';
+import Spinner from '../components/ui/Spinner.jsx';
+import api from '../utils/api.js';
+
+const ALL_DAYS = ['Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'];
+const DAY_SHORT = ['Sat','Sun','Mon','Tue','Wed','Thu','Fri'];
+const TIME_SLOTS = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00'];
+
+export default function ScheduleGenerator() {
+  const [timetables, setTimetables] = useState([]);
+  const [activeTimetableId, setActiveTimetableId] = useState('');
+  const [entries, setEntries] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [generating, setGenerating] = useState(false);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const loadStatic = async () => {
+    const [tt, g, a] = await Promise.all([
+      api.get('/timetables'), api.get('/groups'), api.get('/activities'),
+    ]);
+    setTimetables(tt.data); setGroups(g.data); setActivities(a.data);
+    if (tt.data.length > 0) setActiveTimetableId(tt.data[0].id);
+  };
+
+  const loadEntries = async (ttId) => {
+    if (!ttId) return;
+    setLoading(true);
+    const { data } = await api.get(`/schedule?timetableId=${ttId}`);
+    setEntries(data);
+    setLoading(false);
+  };
+
+  useEffect(() => { loadStatic(); }, []);
+  useEffect(() => { loadEntries(activeTimetableId); }, [activeTimetableId]);
+
+  const createAndSelect = async () => {
+    const name = prompt('New timetable name:');
+    if (!name) return;
+    const { data } = await api.post('/timetables', { name });
+    setTimetables(prev => [data, ...prev]);
+    setActiveTimetableId(data.id);
+  };
+
+  const generate = async () => {
+    if (!activeTimetableId) { alert('Select or create a timetable first'); return; }
+    setGenerating(true); setResult(null);
+    try {
+      const { data } = await api.post('/schedule/generate', { timetableId: activeTimetableId });
+      setResult(data);
+      await loadEntries(activeTimetableId);
+    } catch (e) {
+      setResult({ error: e.response?.data?.error || 'Generation failed' });
+    } finally { setGenerating(false); }
+  };
+
+  const clear = async () => {
+    if (!confirm('Clear all sessions for this timetable?')) return;
+    await api.delete(`/schedule/timetable/${activeTimetableId}`);
+    setEntries([]); setResult(null);
+  };
+
+  const byGroup = groups.map(g => {
+    const ge = entries.filter(e => e.groupId === g.id);
+    const parseAllowedDays = str => { try { return JSON.parse(str); } catch { return [2,3,4,5,6]; } };
+    const reqs = (g.weeklyRequirements || []).map(r => {
+      const a = activities.find(x => x.id === r.activityId);
+      const count = ge.filter(e => e.activityId === r.activityId).length;
+      return { ...r, actName: a?.name, color: a?.color, count, ok: count >= r.sessionsPerWeek };
+    });
+    const allowedDays = parseAllowedDays(g.allowedDays);
+    return { group: g, reqs, met: reqs.filter(r => r.ok).length, total: reqs.length, allowedDays };
+  });
+
+  return (
+    <div style={{ padding: 28 }} className="space-y-6 animate-slide-up">
+      <div>
+        <h1 className="page-title flex items-center gap-2">
+          <Play size={20} className="text-emerald-400" /> Schedule Generator
+        </h1>
+        <p className="text-white/40 text-sm mt-1">
+          Automatically generates schedules respecting group allowed days/hours, teacher availability, room capacity and all active rules
+        </p>
+      </div>
+
+      {/* Controls */}
+      <div className="card p-5">
+        <div className="flex items-end gap-4 flex-wrap">
+          <div className="flex-1" style={{ minWidth: 220 }}>
+            <label className="label">Timetable to Generate Into</label>
+            {timetables.length === 0 ? (
+              <button onClick={createAndSelect} className="btn-primary">
+                <Plus size={14} /> Create Timetable First
+              </button>
+            ) : (
+              <select
+                className="select"
+                value={activeTimetableId}
+                onChange={e => setActiveTimetableId(e.target.value)}
+              >
+                {timetables.map(t => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="flex gap-3">
+            <button onClick={generate} disabled={generating || !activeTimetableId} className="btn-primary py-2.5 px-6">
+              {generating ? <><Spinner size="sm" /> Generating...</> : <><Play size={15} /> Generate</>}
+            </button>
+            {entries.length > 0 && (
+              <button onClick={clear} className="btn-danger py-2.5">
+                <Trash2 size={14} /> Clear
+              </button>
+            )}
+            <button onClick={() => loadEntries(activeTimetableId)} className="btn-secondary py-2.5">
+              <RefreshCw size={14} />
+            </button>
+            <button onClick={createAndSelect} className="btn-secondary py-2.5">
+              <Plus size={14} /> New Timetable
+            </button>
+          </div>
+        </div>
+
+        {generating && (
+          <div className="mt-4 p-3 rounded-xl bg-brand-500/8 border border-brand-500/20 text-xs text-brand-300 flex items-center gap-2">
+            <Spinner size="sm" />
+            Running engine — matching teachers to activities, respecting group allowed days/hours, room capacity and rules...
+          </div>
+        )}
+      </div>
+
+      {/* Result */}
+      {result && (
+        <div className={`card p-5 ${result.error ? 'border-red-500/30 bg-red-500/5' : result.conflicts?.length ? 'border-amber-500/30 bg-amber-500/5' : 'border-emerald-500/30 bg-emerald-500/5'}`}>
+          {result.error ? (
+            <div className="flex items-center gap-2 text-red-400 font-semibold">{result.error}</div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 font-semibold mb-3" style={{ color: result.conflicts?.length ? '#fbbf24' : '#4ade80' }}>
+                {result.conflicts?.length ? <AlertTriangle size={16}/> : <CheckCircle size={16}/>}
+                {result.stats?.total} sessions scheduled · {result.stats?.conflicts} warnings
+              </div>
+              <div className="grid grid-cols-3 gap-3 mb-4">
+                {[['Sessions', result.stats?.total, '#fff'], ['Warnings', result.stats?.conflicts, result.stats?.conflicts ? '#f59e0b' : '#4ade80'], ['Rules Applied', 'live', '#818cf8']].map(([l, v, c]) => (
+                  <div key={l} className="bg-white/4 rounded-xl p-3 text-center">
+                    <div className="text-2xl font-bold font-display" style={{ color: c }}>{v}</div>
+                    <div className="text-xs text-white/35 mt-0.5">{l}</div>
+                  </div>
+                ))}
+              </div>
+              {result.conflicts?.map((c, i) => (
+                <div key={i} className="flex gap-2 text-xs p-2.5 rounded-xl mb-1.5 border" style={{ background: 'rgba(245,158,11,0.08)', borderColor: 'rgba(245,158,11,0.15)', color: 'rgba(255,255,255,0.6)' }}>
+                  <AlertTriangle size={12} className="text-amber-400 shrink-0 mt-0.5" />
+                  {c.message}
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Group coverage */}
+      {entries.length > 0 && (
+        <div className="card p-5">
+          <h2 className="section-title mb-4">Weekly Requirements Coverage</h2>
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+            {byGroup.map(({ group, reqs, met, total, allowedDays }) => (
+              <div key={group.id} className="rounded-xl p-4 border border-white/8 bg-white/3">
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <div className="font-display font-bold text-lg text-white">{group.name}</div>
+                    <div className="text-xs text-white/35">{group.level}</div>
+                  </div>
+                  <span className={`text-xs font-bold px-2 py-1 rounded-lg ${met === total ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
+                    {met}/{total}
+                  </span>
+                </div>
+
+                {/* Allowed days */}
+                <div className="flex gap-1 mb-2">
+                  {['Sat','Sun','Mon','Tue','Wed','Thu','Fri'].map((d, i) => (
+                    <div key={i} style={{
+                      flex: 1, textAlign: 'center', padding: '2px 0', borderRadius: 4, fontSize: 7, fontWeight: 800,
+                      background: allowedDays.includes(i) ? 'rgba(76,110,245,0.15)' : 'rgba(255,255,255,0.03)',
+                      color: allowedDays.includes(i) ? '#818cf8' : 'rgba(255,255,255,0.12)',
+                    }}>{d}</div>
+                  ))}
+                </div>
+                <div className="text-xs text-white/30 mb-2">🕐 {group.allowedStart}–{group.allowedEnd}</div>
+
+                <div className="h-1.5 bg-white/8 rounded-full mb-3 overflow-hidden">
+                  <div className={`h-full rounded-full ${met === total ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                    style={{ width: total > 0 ? `${Math.round(met/total*100)}%` : '0%' }} />
+                </div>
+                {reqs.map(r => (
+                  <div key={r.activityId} className="flex items-center gap-2 text-xs py-1.5 border-b border-white/5">
+                    <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${r.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                    <span className="flex-1 text-white/55 truncate">{r.actName}</span>
+                    <span className={`font-mono font-bold ${r.ok ? 'text-emerald-400' : 'text-amber-400'}`}>{r.count}/{r.sessionsPerWeek}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Table */}
+      {loading ? <div className="flex justify-center py-12"><Spinner size="lg"/></div>
+      : entries.length > 0 && (
+        <div className="card overflow-hidden p-0">
+          <div className="px-5 py-3 border-b border-white/8">
+            <div className="section-title">{entries.length} Scheduled Sessions</div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/8">
+                  {['Day','Time','Activity','Group','Teacher','Classroom'].map(h => (
+                    <th key={h} className="px-4 py-3 text-left text-xs font-bold text-white/35 uppercase tracking-wider">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {entries.map(e => {
+                  const a = activities.find(x => x.id === e.activityId);
+                  const t = e.teacher; const g = e.group; const r = e.classroom;
+                  return (
+                    <tr key={e.id} className="hover:bg-white/3 transition-colors">
+                      <td className="px-4 py-2.5 text-white/65">{ALL_DAYS[e.dayOfWeek]}</td>
+                      <td className="px-4 py-2.5 font-mono text-white/50 text-xs">{e.startTime}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full shrink-0" style={{ background: a?.color }}/>
+                          <span className="text-white font-medium">{a?.name}</span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-white/65">{g?.name}</td>
+                      <td className="px-4 py-2.5 text-white/55">{t?.name}</td>
+                      <td className="px-4 py-2.5 text-white/45">{r?.name}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {!loading && entries.length === 0 && activeTimetableId && (
+        <div className="text-center py-16 text-white/25 text-sm">
+          <Play size={40} className="mx-auto mb-3 opacity-20" />
+          No sessions yet — click Generate to auto-schedule
+        </div>
+      )}
+    </div>
+  );
+}
