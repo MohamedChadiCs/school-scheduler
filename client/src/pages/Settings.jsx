@@ -13,13 +13,13 @@ export default function Settings() {
   };
 
   return (
-    <div className="space-y-6 animate-slide-up max-w-2xl">
+    <div className="space-y-6 animate-slide-up max-w-2xl mx-auto py-4">
       <div>
         <h1 className="page-title flex items-center gap-2">
-          <SettingsIcon size={22} className="text-white/60" />
+          <SettingsIcon size={22} className="text-surface-900/60 dark:text-white/60" />
           Settings
         </h1>
-        <p className="text-white/40 text-sm mt-1">Configure your SchoolSync platform</p>
+        <p className="text-surface-900/40 dark:text-white/40 text-sm mt-1">Configure your SchoolSync platform</p>
       </div>
 
       {/* Profile */}
@@ -85,13 +85,13 @@ export default function Settings() {
           </div>
           <div className="flex items-center gap-3">
             <input type="checkbox" id="autoConflict" className="w-4 h-4 rounded accent-brand-500" defaultChecked />
-            <label htmlFor="autoConflict" className="text-sm text-white/70 cursor-pointer">
+            <label htmlFor="autoConflict" className="text-sm text-surface-900/70 dark:text-white/70 cursor-pointer">
               Automatically detect conflicts after schedule generation
             </label>
           </div>
           <div className="flex items-center gap-3">
             <input type="checkbox" id="softRules" className="w-4 h-4 rounded accent-brand-500" defaultChecked />
-            <label htmlFor="softRules" className="text-sm text-white/70 cursor-pointer">
+            <label htmlFor="softRules" className="text-sm text-surface-900/70 dark:text-white/70 cursor-pointer">
               Apply soft rules during generation
             </label>
           </div>
@@ -107,18 +107,18 @@ export default function Settings() {
           <Info size={16} className="text-brand-400" />
           About SchoolSync
         </h2>
-        <div className="text-sm text-white/50 space-y-1.5">
+        <div className="text-sm text-surface-900/50 dark:text-white/50 space-y-1.5">
           <div className="flex justify-between">
-            <span>Version</span><span className="text-white/70 font-mono">1.0.0</span>
+            <span>Version</span><span className="text-surface-900/70 dark:text-white/70 font-mono">1.0.0</span>
           </div>
           <div className="flex justify-between">
-            <span>Backend</span><span className="text-white/70">Node.js + Express</span>
+            <span>Backend</span><span className="text-surface-900/70 dark:text-white/70">Node.js + Express</span>
           </div>
           <div className="flex justify-between">
-            <span>Database</span><span className="text-white/70">PostgreSQL + Prisma</span>
+            <span>Database</span><span className="text-surface-900/70 dark:text-white/70">PostgreSQL + Prisma</span>
           </div>
           <div className="flex justify-between">
-            <span>Frontend</span><span className="text-white/70">React + Vite + Tailwind</span>
+            <span>Frontend</span><span className="text-surface-900/70 dark:text-white/70">React + Vite + Tailwind</span>
           </div>
         </div>
       </div>

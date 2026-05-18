@@ -62,13 +62,27 @@ export default function ScheduleGenerator() {
     setEntries([]); setResult(null);
   };
 
+  const handleIgnoreConflict = (index) => {
+    setResult(prev => {
+      if (!prev) return prev;
+      const newConflicts = [...prev.conflicts];
+      newConflicts.splice(index, 1);
+      return { ...prev, conflicts: newConflicts, stats: { ...prev.stats, conflicts: Math.max(0, prev.stats.conflicts - 1) } };
+    });
+  };
+
   const byGroup = groups.map(g => {
     const ge = entries.filter(e => e.groupId === g.id);
     const parseAllowedDays = str => { try { return JSON.parse(str); } catch { return [2,3,4,5,6]; } };
     const reqs = (g.weeklyRequirements || []).map(r => {
       const a = activities.find(x => x.id === r.activityId);
-      const count = ge.filter(e => e.activityId === r.activityId).length;
-      return { ...r, actName: a?.name, color: a?.color, count, ok: count >= r.sessionsPerWeek };
+      const scheduledMins = ge.filter(e => e.activityId === r.activityId).reduce((sum, e) => {
+        const [sh, sm] = e.startTime.split(':').map(Number);
+        const [eh, em] = e.endTime.split(':').map(Number);
+        return sum + ((eh * 60 + em) - (sh * 60 + sm));
+      }, 0);
+      const neededMins = r.sessionsPerWeek * (a?.durationMinutes || 60);
+      return { ...r, actName: a?.name, color: a?.color, scheduledMins, neededMins, ok: scheduledMins >= neededMins };
     });
     const allowedDays = parseAllowedDays(g.allowedDays);
     return { group: g, reqs, met: reqs.filter(r => r.ok).length, total: reqs.length, allowedDays };
@@ -80,7 +94,7 @@ export default function ScheduleGenerator() {
         <h1 className="page-title flex items-center gap-2">
           <Play size={20} className="text-emerald-400" /> Schedule Generator
         </h1>
-        <p className="text-white/40 text-sm mt-1">
+        <p className="text-surface-900/40 dark:text-white/40 text-sm mt-1">
           Automatically generates schedules respecting group allowed days/hours, teacher availability, room capacity and all active rules
         </p>
       </div>
@@ -145,16 +159,26 @@ export default function ScheduleGenerator() {
               </div>
               <div className="grid grid-cols-3 gap-3 mb-4">
                 {[['Sessions', result.stats?.total, '#fff'], ['Warnings', result.stats?.conflicts, result.stats?.conflicts ? '#f59e0b' : '#4ade80'], ['Rules Applied', 'live', '#818cf8']].map(([l, v, c]) => (
-                  <div key={l} className="bg-white/4 rounded-xl p-3 text-center">
+                  <div key={l} className="bg-black/4 dark:bg-white/4 rounded-xl p-3 text-center">
                     <div className="text-2xl font-bold font-display" style={{ color: c }}>{v}</div>
-                    <div className="text-xs text-white/35 mt-0.5">{l}</div>
+                    <div className="text-xs text-surface-900/35 dark:text-white/35 mt-0.5">{l}</div>
                   </div>
                 ))}
               </div>
               {result.conflicts?.map((c, i) => (
-                <div key={i} className="flex gap-2 text-xs p-2.5 rounded-xl mb-1.5 border" style={{ background: 'rgba(245,158,11,0.08)', borderColor: 'rgba(245,158,11,0.15)', color: 'rgba(255,255,255,0.6)' }}>
-                  <AlertTriangle size={12} className="text-amber-400 shrink-0 mt-0.5" />
-                  {c.message}
+                <div key={i} className="flex items-center justify-between text-xs p-2.5 rounded-xl mb-1.5 border" style={{ background: 'rgba(245,158,11,0.08)', borderColor: 'rgba(245,158,11,0.15)', color: 'rgba(255,255,255,0.6)' }}>
+                  <div className="flex gap-2 items-center">
+                    <AlertTriangle size={12} className="text-amber-400 shrink-0" />
+                    <span>{c.message}</span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0 ml-2">
+                    <button onClick={() => handleIgnoreConflict(i)} className="text-[10px] uppercase font-bold text-surface-900/40 hover:text-surface-900 dark:text-white/40 dark:hover:text-white transition-colors">
+                      Ignore
+                    </button>
+                    <button onClick={generate} disabled={generating} className="text-[10px] uppercase font-bold text-amber-500 hover:text-amber-400 transition-colors">
+                      Fix (Regenerate)
+                    </button>
+                  </div>
                 </div>
               ))}
             </>
@@ -168,11 +192,11 @@ export default function ScheduleGenerator() {
           <h2 className="section-title mb-4">Weekly Requirements Coverage</h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             {byGroup.map(({ group, reqs, met, total, allowedDays }) => (
-              <div key={group.id} className="rounded-xl p-4 border border-white/8 bg-white/3">
+              <div key={group.id} className="rounded-xl p-4 border border-black/8 dark:border-white/8 bg-black/3 dark:bg-white/3">
                 <div className="flex items-center justify-between mb-2">
                   <div>
-                    <div className="font-display font-bold text-lg text-white">{group.name}</div>
-                    <div className="text-xs text-white/35">{group.level}</div>
+                    <div className="font-display font-bold text-lg text-surface-900 dark:text-white">{group.name}</div>
+                    <div className="text-xs text-surface-900/35 dark:text-white/35">{group.level}</div>
                   </div>
                   <span className={`text-xs font-bold px-2 py-1 rounded-lg ${met === total ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
                     {met}/{total}
@@ -182,24 +206,22 @@ export default function ScheduleGenerator() {
                 {/* Allowed days */}
                 <div className="flex gap-1 mb-2">
                   {['Sat','Sun','Mon','Tue','Wed','Thu','Fri'].map((d, i) => (
-                    <div key={i} style={{
-                      flex: 1, textAlign: 'center', padding: '2px 0', borderRadius: 4, fontSize: 7, fontWeight: 800,
-                      background: allowedDays.includes(i) ? 'rgba(76,110,245,0.15)' : 'rgba(255,255,255,0.03)',
-                      color: allowedDays.includes(i) ? '#818cf8' : 'rgba(255,255,255,0.12)',
-                    }}>{d}</div>
+                    <div key={i} className={`flex-1 text-center py-0.5 rounded-[4px] text-[7px] font-extrabold ${allowedDays.includes(i) ? 'bg-brand-500/15 text-brand-500 dark:text-brand-400' : 'bg-black/5 dark:bg-white/5 text-surface-900/30 dark:text-white/20'}`}>
+                      {d}
+                    </div>
                   ))}
                 </div>
-                <div className="text-xs text-white/30 mb-2">🕐 {group.allowedStart}–{group.allowedEnd}</div>
+                <div className="text-xs text-surface-900/30 dark:text-white/30 mb-2">🕐 {group.allowedStart}–{group.allowedEnd}</div>
 
-                <div className="h-1.5 bg-white/8 rounded-full mb-3 overflow-hidden">
+                <div className="h-1.5 bg-black/8 dark:bg-white/8 rounded-full mb-3 overflow-hidden">
                   <div className={`h-full rounded-full ${met === total ? 'bg-emerald-500' : 'bg-amber-500'}`}
                     style={{ width: total > 0 ? `${Math.round(met/total*100)}%` : '0%' }} />
                 </div>
                 {reqs.map(r => (
-                  <div key={r.activityId} className="flex items-center gap-2 text-xs py-1.5 border-b border-white/5">
+                  <div key={r.activityId} className="flex items-center gap-2 text-xs py-1.5 border-b border-black/5 dark:border-white/5">
                     <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${r.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-                    <span className="flex-1 text-white/55 truncate">{r.actName}</span>
-                    <span className={`font-mono font-bold ${r.ok ? 'text-emerald-400' : 'text-amber-400'}`}>{r.count}/{r.sessionsPerWeek}</span>
+                    <span className="flex-1 text-surface-900/55 dark:text-white/55 truncate">{r.actName}</span>
+                    <span className={`font-mono font-bold ${r.ok ? 'text-emerald-400' : 'text-amber-400'}`}>{(r.scheduledMins / 60).toFixed(1)}h/{(r.neededMins / 60).toFixed(1)}h</span>
                   </div>
                 ))}
               </div>
@@ -212,15 +234,15 @@ export default function ScheduleGenerator() {
       {loading ? <div className="flex justify-center py-12"><Spinner size="lg"/></div>
       : entries.length > 0 && (
         <div className="card overflow-hidden p-0">
-          <div className="px-5 py-3 border-b border-white/8">
+          <div className="px-5 py-3 border-b border-black/8 dark:border-white/8">
             <div className="section-title">{entries.length} Scheduled Sessions</div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/8">
+                <tr className="border-b border-black/8 dark:border-white/8">
                   {['Day','Time','Activity','Group','Teacher','Classroom'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-bold text-white/35 uppercase tracking-wider">{h}</th>
+                    <th key={h} className="px-4 py-3 text-left text-xs font-bold text-surface-900/35 dark:text-white/35 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -229,18 +251,18 @@ export default function ScheduleGenerator() {
                   const a = activities.find(x => x.id === e.activityId);
                   const t = e.teacher; const g = e.group; const r = e.classroom;
                   return (
-                    <tr key={e.id} className="hover:bg-white/3 transition-colors">
-                      <td className="px-4 py-2.5 text-white/65">{ALL_DAYS[e.dayOfWeek]}</td>
-                      <td className="px-4 py-2.5 font-mono text-white/50 text-xs">{e.startTime}</td>
+                    <tr key={e.id} className="hover:bg-black/3 dark:bg-white/3 transition-colors">
+                      <td className="px-4 py-2.5 text-surface-900/65 dark:text-white/65">{ALL_DAYS[e.dayOfWeek]}</td>
+                      <td className="px-4 py-2.5 font-mono text-surface-900/50 dark:text-white/50 text-xs">{e.startTime}</td>
                       <td className="px-4 py-2.5">
                         <span className="flex items-center gap-2">
                           <div className="w-2 h-2 rounded-full shrink-0" style={{ background: a?.color }}/>
-                          <span className="text-white font-medium">{a?.name}</span>
+                          <span className="text-surface-900 dark:text-white font-medium">{a?.name}</span>
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-white/65">{g?.name}</td>
-                      <td className="px-4 py-2.5 text-white/55">{t?.name}</td>
-                      <td className="px-4 py-2.5 text-white/45">{r?.name}</td>
+                      <td className="px-4 py-2.5 text-surface-900/65 dark:text-white/65">{g?.name}</td>
+                      <td className="px-4 py-2.5 text-surface-900/55 dark:text-white/55">{t?.name}</td>
+                      <td className="px-4 py-2.5 text-surface-900/45 dark:text-white/45">{r?.name}</td>
                     </tr>
                   );
                 })}
@@ -251,7 +273,7 @@ export default function ScheduleGenerator() {
       )}
 
       {!loading && entries.length === 0 && activeTimetableId && (
-        <div className="text-center py-16 text-white/25 text-sm">
+        <div className="text-center py-16 text-surface-900/25 dark:text-white/25 text-sm">
           <Play size={40} className="mx-auto mb-3 opacity-20" />
           No sessions yet — click Generate to auto-schedule
         </div>

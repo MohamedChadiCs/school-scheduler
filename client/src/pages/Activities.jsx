@@ -80,7 +80,7 @@ export default function Activities() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="page-title">Activities</h1>
-          <p className="text-white/40 text-sm mt-1">{activities.length} activities defined</p>
+          <p className="text-surface-900/40 dark:text-white/40 text-sm mt-1">{activities.length} activities defined</p>
         </div>
         <button onClick={() => setModal({})} className="btn-primary"><Plus size={16} />Add Activity</button>
       </div>
@@ -92,19 +92,19 @@ export default function Activities() {
           {activities.map(a => {
             const tc = teachers.filter(t => t.activities?.some(ta => ta.activityId === a.id)).length;
             return (
-              <div key={a.id} className="card group hover:border-white/20 transition-all duration-200 hover:-translate-y-0.5">
+              <div key={a.id} className="card group hover:border-black/20 dark:border-white/20 transition-all duration-200 hover:-translate-y-0.5">
                 <div className="flex items-start justify-between mb-3">
                   <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ background: a.color+'22', border: `2px solid ${a.color}40` }}>
                     <div className="w-3 h-3 rounded-full" style={{ background: a.color }} />
                   </div>
                   <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => setModal(a)} className="p-1.5 rounded-lg hover:bg-white/8 text-white/40 hover:text-white transition-all"><Edit2 size={13}/></button>
-                    <button onClick={() => setConfirmDel(a)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-white/40 hover:text-red-400 transition-all"><Trash2 size={13}/></button>
+                    <button onClick={() => setModal(a)} className="p-1.5 rounded-lg hover:bg-black/8 dark:bg-white/8 text-surface-900/40 dark:text-white/40 hover:text-surface-900 dark:text-white transition-all"><Edit2 size={13}/></button>
+                    <button onClick={() => setConfirmDel(a)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-surface-900/40 dark:text-white/40 hover:text-red-400 transition-all"><Trash2 size={13}/></button>
                   </div>
                 </div>
-                <div className="font-display font-semibold text-white mb-1">{a.name}</div>
-                {a.description && <div className="text-xs text-white/40 mb-2 line-clamp-2">{a.description}</div>}
-                <div className="flex items-center gap-3 text-xs text-white/40">
+                <div className="font-display font-semibold text-surface-900 dark:text-white mb-1">{a.name}</div>
+                {a.description && <div className="text-xs text-surface-900/40 dark:text-white/40 mb-2 line-clamp-2">{a.description}</div>}
+                <div className="flex items-center gap-3 text-xs text-surface-900/40 dark:text-white/40">
                   <span className="flex items-center gap-1"><Clock size={10}/>{a.durationMinutes}min</span>
                   <span className="flex items-center gap-1"><Users size={10}/>{tc} teacher{tc!==1?'s':''}</span>
                 </div>
@@ -123,7 +123,7 @@ export default function Activities() {
 
       {confirmDel && (
         <Modal open onClose={() => setConfirmDel(null)} title="Delete Activity" size="sm">
-          <p className="text-white/60 text-sm mb-5">Delete "{confirmDel.name}"? Group requirements and sessions using this activity will also be removed.</p>
+          <p className="text-surface-900/60 dark:text-white/60 text-sm mb-5">Delete "{confirmDel.name}"? Group requirements and sessions using this activity will also be removed.</p>
           <div className="flex gap-3">
             <button onClick={() => setConfirmDel(null)} className="btn-secondary flex-1 justify-center">Cancel</button>
             <button onClick={() => { del(confirmDel.id); setConfirmDel(null); }} className="btn-danger flex-1 justify-center">

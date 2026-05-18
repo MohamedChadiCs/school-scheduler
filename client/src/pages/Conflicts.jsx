@@ -48,7 +48,7 @@ export default function Conflicts() {
           <h1 className="page-title flex items-center gap-2">
             <AlertTriangle size={20} className="text-amber-400" /> Conflict Detection
           </h1>
-          <p className="text-white/40 text-sm mt-1">
+          <p className="text-surface-900/40 dark:text-white/40 text-sm mt-1">
             {scanned ? `${conflicts.length} issue${conflicts.length !== 1 ? 's' : ''} detected` : 'Select a timetable to scan'}
           </p>
         </div>
@@ -80,12 +80,12 @@ export default function Conflicts() {
       {loading ? (
         <div className="flex justify-center py-16"><Spinner size="lg" /></div>
       ) : !scanned ? (
-        <div className="card p-12 text-center text-white/25 text-sm">Select a timetable above to scan for conflicts</div>
+        <div className="card p-12 text-center text-surface-900/25 dark:text-white/25 text-sm">Select a timetable above to scan for conflicts</div>
       ) : conflicts.length === 0 ? (
         <div className="card p-12 text-center border-emerald-500/20 bg-emerald-500/5">
           <CheckCircle size={40} className="mx-auto text-emerald-400 mb-3 opacity-80" />
           <div className="text-base font-display font-bold text-emerald-400 mb-1">No Conflicts!</div>
-          <div className="text-xs text-white/35">All scheduling constraints satisfied for this timetable.</div>
+          <div className="text-xs text-surface-900/35 dark:text-white/35">All scheduling constraints satisfied for this timetable.</div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -102,12 +102,12 @@ export default function Conflicts() {
                 </div>
                 <div className="divide-y divide-white/5">
                   {items.map((c, i) => (
-                    <div key={i} className="px-4 py-3 flex items-start gap-3 hover:bg-white/3 transition-colors">
+                    <div key={i} className="px-4 py-3 flex items-start gap-3 hover:bg-black/3 dark:bg-white/3 transition-colors">
                       <AlertTriangle size={13} style={{ color: conf.color, flexShrink: 0, marginTop: 2 }} />
                       <div className="flex-1">
-                        <div className="text-sm text-white/75">{c.message}</div>
+                        <div className="text-sm text-surface-900/75 dark:text-white/75">{c.message}</div>
                         {c.scheduled !== undefined && (
-                          <div className="text-xs text-white/35 mt-0.5 font-mono">
+                          <div className="text-xs text-surface-900/35 dark:text-white/35 mt-0.5 font-mono">
                             Scheduled: {c.scheduled} / Required: {c.needed}
                           </div>
                         )}

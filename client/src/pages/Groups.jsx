@@ -77,7 +77,7 @@ function GroupForm({ group, activities, onSave, onClose }) {
             return (
               <button key={i} type="button" onClick={() => toggleDay(i)}
                 className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${
-                  ok ? 'bg-brand-500/15 text-brand-400 border-brand-500/30' : 'bg-white/5 text-white/30 border-white/10 hover:border-white/20'
+                  ok ? 'bg-brand-500/15 text-brand-400 border-brand-500/30' : 'bg-black/5 dark:bg-white/5 text-surface-900/30 dark:text-white/30 border-black/10 dark:border-white/10 hover:border-black/20 dark:border-white/20'
                 }`}
               >
                 {DAY_SHORT[i]}
@@ -108,15 +108,15 @@ function GroupForm({ group, activities, onSave, onClose }) {
           {activities.map(a => {
             const n = getReq(a.id);
             return (
-              <div key={a.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/4 border border-white/8">
+              <div key={a.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-black/4 dark:bg-white/4 border border-black/8 dark:border-white/8">
                 <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: a.color }} />
-                <span className="flex-1 text-sm text-white/65">{a.name}</span>
+                <span className="flex-1 text-sm text-surface-900/65 dark:text-white/65">{a.name}</span>
                 <button type="button" onClick={() => setReq(a.id, Math.max(0, n-1))}
-                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-all">−</button>
-                <span className={`w-6 text-center text-sm font-bold font-mono ${n > 0 ? 'text-white' : 'text-white/20'}`}>{n}</span>
+                  className="w-7 h-7 rounded-lg bg-black/8 dark:bg-white/8 hover:bg-black/15 dark:bg-white/15 text-surface-900/60 dark:text-white/60 hover:text-surface-900 dark:text-white flex items-center justify-center transition-all">−</button>
+                <span className={`w-6 text-center text-sm font-bold font-mono ${n > 0 ? 'text-surface-900 dark:text-white' : 'text-surface-900/20 dark:text-white/20'}`}>{n}</span>
                 <button type="button" onClick={() => setReq(a.id, n+1)}
-                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-all">+</button>
-                <span className="text-xs text-white/30 w-16 text-right">{n > 0 ? `${n}×/week` : ''}</span>
+                  className="w-7 h-7 rounded-lg bg-black/8 dark:bg-white/8 hover:bg-black/15 dark:bg-white/15 text-surface-900/60 dark:text-white/60 hover:text-surface-900 dark:text-white flex items-center justify-center transition-all">+</button>
+                <span className="text-xs text-surface-900/30 dark:text-white/30 w-16 text-right">{n > 0 ? `${n}×/week` : ''}</span>
               </div>
             );
           })}
@@ -158,7 +158,7 @@ export default function Groups() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="page-title">Groups / Classes</h1>
-          <p className="text-white/40 text-sm mt-1">{groups.length} groups registered</p>
+          <p className="text-surface-900/40 dark:text-white/40 text-sm mt-1">{groups.length} groups registered</p>
         </div>
         <button onClick={() => setModal({})} className="btn-primary"><Plus size={16} />Add Group</button>
       </div>
@@ -170,19 +170,19 @@ export default function Groups() {
           {groups.map(g => {
             const allowedDays = parseAllowedDays(g.allowedDays);
             return (
-              <div key={g.id} className="card group hover:border-white/20 transition-all duration-200">
+              <div key={g.id} className="card group hover:border-black/20 dark:border-white/20 transition-all duration-200">
                 <div className="flex items-start justify-between mb-3">
                   <div>
-                    <div className="font-display font-bold text-3xl text-white">{g.name}</div>
-                    <div className="text-xs text-white/40">{g.level}</div>
+                    <div className="font-display font-bold text-3xl text-surface-900 dark:text-white">{g.name}</div>
+                    <div className="text-xs text-surface-900/40 dark:text-white/40">{g.level}</div>
                   </div>
                   <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => setModal(g)} className="p-1.5 rounded-lg hover:bg-white/8 text-white/40 hover:text-white transition-all"><Edit2 size={13} /></button>
-                    <button onClick={() => setConfirmDel(g)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-white/40 hover:text-red-400 transition-all"><Trash2 size={13} /></button>
+                    <button onClick={() => setModal(g)} className="p-1.5 rounded-lg hover:bg-black/8 dark:bg-white/8 text-surface-900/40 dark:text-white/40 hover:text-surface-900 dark:text-white transition-all"><Edit2 size={13} /></button>
+                    <button onClick={() => setConfirmDel(g)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-surface-900/40 dark:text-white/40 hover:text-red-400 transition-all"><Trash2 size={13} /></button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs text-white/50 mb-3">
+                <div className="flex items-center gap-3 text-xs text-surface-900/50 dark:text-white/50 mb-3">
                   <span className="flex items-center gap-1"><Users size={11} />{g.studentCount}</span>
                   <span className="flex items-center gap-1"><Clock size={11} />{g.allowedStart}–{g.allowedEnd}</span>
                 </div>
@@ -233,7 +233,7 @@ export default function Groups() {
 
       {confirmDel && (
         <Modal open onClose={() => setConfirmDel(null)} title="Delete Group" size="sm">
-          <p className="text-white/60 text-sm mb-5">Delete "{confirmDel.name}"? Their scheduled sessions will also be removed.</p>
+          <p className="text-surface-900/60 dark:text-white/60 text-sm mb-5">Delete "{confirmDel.name}"? Their scheduled sessions will also be removed.</p>
           <div className="flex gap-3">
             <button onClick={() => setConfirmDel(null)} className="btn-secondary flex-1 justify-center">Cancel</button>
             <button onClick={() => { del(confirmDel.id); setConfirmDel(null); }} className="btn-danger flex-1 justify-center">

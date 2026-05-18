@@ -198,7 +198,7 @@ export default function SavedTimetables() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="page-title">🗂 Saved Timetables</h1>
-          <p className="text-white/40 text-xs mt-1">Create, view, edit, duplicate and delete timetables stored in the database</p>
+          <p className="text-surface-900/40 dark:text-white/40 text-xs mt-1">Create, view, edit, duplicate and delete timetables stored in the database</p>
         </div>
         <button onClick={() => { setCreating(true); setEditingId(null); setFormName(''); setFormDesc(''); }} className="btn-primary">
           <Plus size={15} /> New Timetable
@@ -208,7 +208,7 @@ export default function SavedTimetables() {
       {/* Create / Edit inline form */}
       {(creating || editingId) && (
         <div className="card p-5 border border-indigo-500/20 animate-slide-up">
-          <h3 className="text-sm font-semibold text-white/80 mb-3">{creating ? '➕ New Timetable' : '✏️ Edit Timetable'}</h3>
+          <h3 className="text-sm font-semibold text-surface-900/80 dark:text-white/80 mb-3">{creating ? '➕ New Timetable' : '✏️ Edit Timetable'}</h3>
           <div className="space-y-3">
             <div>
               <label className="label">Name *</label>
@@ -232,7 +232,7 @@ export default function SavedTimetables() {
       {loading ? (
         <div className="flex justify-center py-20"><Spinner size="lg" /></div>
       ) : timetables.length === 0 ? (
-        <div className="card p-16 text-center text-white/25 text-sm">
+        <div className="card p-16 text-center text-surface-900/25 dark:text-white/25 text-sm">
           No timetables yet — create your first one above
         </div>
       ) : (
@@ -245,14 +245,14 @@ export default function SavedTimetables() {
               </div>
               <div className="flex-1 min-w-0">
                 {editingId === tt.id ? (
-                  <span className="text-white/40 text-xs italic">editing above…</span>
+                  <span className="text-surface-900/40 dark:text-white/40 text-xs italic">editing above…</span>
                 ) : (
                   <>
-                    <div className="font-semibold text-white/90 text-sm truncate">{tt.name}</div>
-                    {tt.description && <div className="text-white/35 text-xs truncate">{tt.description}</div>}
+                    <div className="font-semibold text-surface-900/90 dark:text-white/90 text-sm truncate">{tt.name}</div>
+                    {tt.description && <div className="text-surface-900/35 dark:text-white/35 text-xs truncate">{tt.description}</div>}
                     <div className="flex items-center gap-3 mt-1">
-                      <span className="text-white/25 text-xs flex items-center gap-1"><BookOpen size={10} /> {tt._count?.entries ?? 0} sessions</span>
-                      <span className="text-white/25 text-xs flex items-center gap-1"><Clock size={10} /> {tt.createdAt ? new Date(tt.createdAt).toLocaleDateString() : '—'}</span>
+                      <span className="text-surface-900/25 dark:text-white/25 text-xs flex items-center gap-1"><BookOpen size={10} /> {tt._count?.entries ?? 0} sessions</span>
+                      <span className="text-surface-900/25 dark:text-white/25 text-xs flex items-center gap-1"><Clock size={10} /> {tt.createdAt ? new Date(tt.createdAt).toLocaleDateString() : '—'}</span>
                     </div>
                   </>
                 )}
@@ -282,8 +282,8 @@ export default function SavedTimetables() {
         <div className="card p-5 animate-slide-up">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-base font-bold text-white/90">{viewTT.name}</h2>
-              {viewTT.description && <p className="text-white/35 text-xs">{viewTT.description}</p>}
+              <h2 className="text-base font-bold text-surface-900/90 dark:text-white/90">{viewTT.name}</h2>
+              {viewTT.description && <p className="text-surface-900/35 dark:text-white/35 text-xs">{viewTT.description}</p>}
             </div>
             <div className="flex gap-2">
               <button onClick={handlePrint} className="btn-secondary text-xs px-3 py-1.5">
@@ -308,7 +308,7 @@ export default function SavedTimetables() {
           {viewLoading ? (
             <div className="flex justify-center py-10"><Spinner /></div>
           ) : viewEntries.length === 0 ? (
-            <div className="text-center text-white/25 py-10 text-sm">No sessions in this timetable yet.<br/>Go to the Timetable page to add sessions or auto-generate.</div>
+            <div className="text-center text-surface-900/25 dark:text-white/25 py-10 text-sm">No sessions in this timetable yet.<br/>Go to the Timetable page to add sessions or auto-generate.</div>
           ) : (
             <div className="overflow-x-auto">
               <div style={{
@@ -373,10 +373,10 @@ export default function SavedTimetables() {
 
           {/* Stats row */}
           {!viewLoading && (
-            <div className="flex gap-4 mt-4 pt-4 border-t border-white/5">
-              <span className="text-white/30 text-xs flex items-center gap-1"><BookOpen size={10} /> {viewEntries.length} sessions</span>
-              <span className="text-white/30 text-xs flex items-center gap-1"><Users size={10} /> {[...new Set(viewEntries.map(e=>e.groupId))].length} groups</span>
-              <span className="text-white/30 text-xs flex items-center gap-1"><Users size={10} /> {[...new Set(viewEntries.map(e=>e.teacherId))].length} teachers</span>
+            <div className="flex gap-4 mt-4 pt-4 border-t border-black/5 dark:border-white/5">
+              <span className="text-surface-900/30 dark:text-white/30 text-xs flex items-center gap-1"><BookOpen size={10} /> {viewEntries.length} sessions</span>
+              <span className="text-surface-900/30 dark:text-white/30 text-xs flex items-center gap-1"><Users size={10} /> {[...new Set(viewEntries.map(e=>e.groupId))].length} groups</span>
+              <span className="text-surface-900/30 dark:text-white/30 text-xs flex items-center gap-1"><Users size={10} /> {[...new Set(viewEntries.map(e=>e.teacherId))].length} teachers</span>
               {conflicts.length > 0 && <span className="text-red-400 text-xs flex items-center gap-1">⚠️ {conflicts.length} issues</span>}
             </div>
           )}
@@ -385,8 +385,8 @@ export default function SavedTimetables() {
 
       {/* Confirm delete modal */}
       <Modal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete Timetable">
-        <p className="text-white/60 text-sm mb-4">
-          Are you sure you want to delete <b className="text-white/90">"{confirmDel?.name}"</b>?
+        <p className="text-surface-900/60 dark:text-white/60 text-sm mb-4">
+          Are you sure you want to delete <b className="text-surface-900/90 dark:text-white/90">"{confirmDel?.name}"</b>?
           This will permanently remove all <b>{confirmDel?._count?.entries ?? 0}</b> sessions stored in this timetable. This cannot be undone.
         </p>
         <div className="flex gap-2 justify-end">

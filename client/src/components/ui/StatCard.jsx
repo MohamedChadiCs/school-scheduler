@@ -10,7 +10,7 @@ export default function StatCard({ label, value, icon: Icon, color = 'brand', tr
   const c = colors[color] || colors.brand;
 
   return (
-    <div className="card p-5 hover:border-white/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
+    <div className="card p-5 hover:border-black/20 dark:border-white/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
       <div className="flex items-start justify-between mb-4">
         <div className={`w-10 h-10 rounded-xl ${c.bg} border ${c.border} flex items-center justify-center`}>
           <Icon size={18} className={c.text} />
@@ -21,8 +21,8 @@ export default function StatCard({ label, value, icon: Icon, color = 'brand', tr
           </span>
         )}
       </div>
-      <div className="font-display font-bold text-3xl text-white">{value}</div>
-      <div className="text-white/40 text-sm mt-1">{label}</div>
+      <div className="font-display font-bold text-3xl text-surface-900 dark:text-white">{value}</div>
+      <div className="text-surface-900/40 dark:text-white/40 text-sm mt-1">{label}</div>
     </div>
   );
 }

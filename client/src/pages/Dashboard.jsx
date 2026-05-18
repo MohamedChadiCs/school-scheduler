@@ -26,7 +26,7 @@ export default function Dashboard() {
     <div className="space-y-7 animate-slide-up" style={{ padding: 28 }}>
       <div>
         <h1 className="page-title">Dashboard</h1>
-        <p className="text-white/40 mt-1 text-sm">Platform overview — everything at a glance.</p>
+        <p className="text-surface-900/40 dark:text-white/40 mt-1 text-sm">Platform overview — everything at a glance.</p>
       </div>
 
       {/* Row 1 stats */}
@@ -61,7 +61,7 @@ export default function Dashboard() {
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="flex items-center justify-center h-[180px] text-white/20 text-xs">
+            <div className="flex items-center justify-center h-[180px] text-surface-900/20 dark:text-white/20 text-xs">
               No schedule data — generate a schedule first
             </div>
           )}
@@ -86,14 +86,14 @@ export default function Dashboard() {
                 {topActivities.filter(a => a.name && a.count > 0).map((a, i) => (
                   <div key={i} className="flex items-center gap-2 text-xs">
                     <div className="w-2 h-2 rounded-full shrink-0" style={{ background: a.color }} />
-                    <span className="text-white/55 flex-1 truncate">{a.name}</span>
-                    <span className="text-white font-semibold font-mono">{a.count}</span>
+                    <span className="text-surface-900/55 dark:text-white/55 flex-1 truncate">{a.name}</span>
+                    <span className="text-surface-900 dark:text-white font-semibold font-mono">{a.count}</span>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-center h-[160px] text-white/20 text-xs">
+            <div className="flex items-center justify-center h-[160px] text-surface-900/20 dark:text-white/20 text-xs">
               Generate a schedule to see distribution
             </div>
           )}
@@ -108,16 +108,16 @@ export default function Dashboard() {
           </h2>
           <div className="space-y-1.5">
             {recentEntries.map(e => (
-              <div key={e.id} className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/4 transition-colors">
+              <div key={e.id} className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-black/4 dark:bg-white/4 transition-colors">
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: (e.activity?.color||'#6366f1')+'22', border:`1px solid ${e.activity?.color||'#6366f1'}35` }}>
                   <div className="w-2 h-2 rounded-full" style={{ background: e.activity?.color||'#6366f1' }} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-white truncate">{e.activity?.name} — {e.group?.name}</div>
-                  <div className="text-xs text-white/35 truncate">{e.teacher?.name} · {e.classroom?.name}</div>
+                  <div className="text-xs font-semibold text-surface-900 dark:text-white truncate">{e.activity?.name} — {e.group?.name}</div>
+                  <div className="text-xs text-surface-900/35 dark:text-white/35 truncate">{e.teacher?.name} · {e.classroom?.name}</div>
                 </div>
-                <div className="text-xs text-white/25 font-mono shrink-0">{ALL_DAYS[e.dayOfWeek]?.slice(0,3)} {e.startTime}</div>
+                <div className="text-xs text-surface-900/25 dark:text-white/25 font-mono shrink-0">{ALL_DAYS[e.dayOfWeek]?.slice(0,3)} {e.startTime}</div>
               </div>
             ))}
           </div>

@@ -320,7 +320,7 @@ export default function Timetable() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="page-title">📅 Timetable</h1>
-          <p className="text-white/40 text-xs mt-1">
+          <p className="text-surface-900/40 dark:text-white/40 text-xs mt-1">
             Click empty cells to add · Click sessions to edit · Drag to move · Duration auto-calculated
           </p>
         </div>
@@ -343,7 +343,7 @@ export default function Timetable() {
       {/* Timetable selector + filters */}
       <div className="flex gap-3 flex-wrap items-center">
         <div className="flex items-center gap-2">
-          <span className="text-white/40 text-xs">Timetable:</span>
+          <span className="text-surface-900/40 dark:text-white/40 text-xs">Timetable:</span>
           {timetables.length === 0 ? (
             <button onClick={createTimetable} className="btn-primary text-xs px-3 py-1.5">
               <Plus size={12} /> Create First Timetable
@@ -356,7 +356,7 @@ export default function Timetable() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Filter size={13} className="text-white/30" />
+          <Filter size={13} className="text-surface-900/30 dark:text-white/30" />
           <select style={{ background:'#1e2535', border:'1px solid rgba(255,255,255,0.1)', borderRadius:9, padding:'6px 10px', color:'#e2e8f0', fontSize:12, outline:'none', minWidth:130 }}
             value={filterGroup} onChange={e=>setFilterGroup(e.target.value)}>
             <option value="all">All Groups</option>
@@ -378,14 +378,14 @@ export default function Timetable() {
           </div>
           <div className="space-y-1">
             {conflicts.slice(0,4).map((c,i) => <div key={i} className="text-xs text-red-300/70">{c.message}</div>)}
-            {conflicts.length > 4 && <div className="text-xs text-white/30">+{conflicts.length-4} more</div>}
+            {conflicts.length > 4 && <div className="text-xs text-surface-900/30 dark:text-white/30">+{conflicts.length-4} more</div>}
           </div>
         </div>
       )}
 
       {/* Timetable grid */}
       {!activeTTId ? (
-        <div className="card p-16 text-center text-white/25 text-sm">Create or select a timetable to get started</div>
+        <div className="card p-16 text-center text-surface-900/25 dark:text-white/25 text-sm">Create or select a timetable to get started</div>
       ) : loading ? (
         <div className="flex justify-center py-20"><Spinner size="lg" /></div>
       ) : (
@@ -394,7 +394,7 @@ export default function Timetable() {
             {/* Day headers */}
             <div />
             {displayDays.map(d => (
-              <div key={d} style={{ background:'rgba(255,255,255,0.05)', borderRadius:8, padding:'8px 0', textAlign:'center', fontSize:11, fontWeight:800, color:'rgba(255,255,255,0.5)', textTransform:'uppercase', letterSpacing:'0.05em' }}>
+              <div key={d} className="bg-black/5 dark:bg-white/5 text-surface-900/50 dark:text-white/50" style={{ borderRadius:8, padding:'8px 0', textAlign:'center', fontSize:11, fontWeight:800, textTransform:'uppercase', letterSpacing:'0.05em' }}>
                 {ALL_DAYS[d]}
               </div>
             ))}
@@ -402,7 +402,7 @@ export default function Timetable() {
             {/* Time rows */}
             {displayTimes.map(time => (
               <>
-                <div key={`t${time}`} style={{ fontSize:10, color:'rgba(255,255,255,0.3)', fontFamily:'monospace', display:'flex', alignItems:'flex-start', justifyContent:'flex-end', paddingRight:6, paddingTop:7 }}>
+                <div key={`t${time}`} className="text-surface-900/40 dark:text-white/30" style={{ fontSize:10, fontFamily:'monospace', display:'flex', alignItems:'flex-start', justifyContent:'flex-end', paddingRight:6, paddingTop:7 }}>
                   {time}
                 </div>
                 {displayDays.map(day => {
@@ -410,7 +410,8 @@ export default function Timetable() {
                   const isDrop = dropTarget?.day===day && dropTarget?.time===time;
                   return (
                     <div key={`${day}-${time}`}
-                      style={{ minHeight:64, borderRadius:8, background:isDrop?'rgba(79,70,229,0.15)':'rgba(255,255,255,0.02)', border:`1px solid ${isDrop?'rgba(79,70,229,0.4)':'rgba(255,255,255,0.04)'}`, padding:evs.length?3:4, cursor:'pointer', transition:'all 0.12s' }}
+                      className={`transition-all ${isDrop?'bg-brand-500/15 border-brand-500/40':'bg-black/5 dark:bg-white/5 border-transparent hover:border-black/10 dark:hover:border-white/10'}`}
+                      style={{ minHeight:64, borderRadius:8, borderWidth:1, padding:evs.length?3:4, cursor:'pointer' }}
                       onClick={() => { if (!dragId && !evs.length) setSessionModal({ type:'new', day }); }}
                       onDragOver={e => { e.preventDefault(); setDropTarget({ day, time }); }}
                       onDragLeave={() => setDropTarget(null)}
@@ -427,16 +428,16 @@ export default function Timetable() {
                             onDragStart={ev=>{ ev.stopPropagation(); setDragId(e.id); }}
                             onDragEnd={()=>{ setDragId(null); setDropTarget(null); }}
                             onClick={ev=>{ ev.stopPropagation(); setSessionModal({ type:'edit', session:e }); }}
-                            style={{ borderRadius:7, padding:'5px 7px', marginBottom:2, background:(a?.color||'#6366f1')+'22', border:`1.5px solid ${(a?.color||'#6366f1')}40`, cursor:'grab', userSelect:'none', opacity:dragId===e.id?0.4:1, transition:'opacity 0.1s' }}>
-                            <div style={{ fontSize:10, fontWeight:800, color:a?.color, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{a?.name}</div>
-                            <div style={{ fontSize:9, color:'rgba(255,255,255,0.55)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{g?.name} · {t?.name?.split(' ')[0]}</div>
-                            <div style={{ fontSize:9, color:'rgba(255,255,255,0.35)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>🏛 {r?.name} · {e.startTime}–{e.endTime}</div>
-                            <div style={{ fontSize:8, color:'rgba(255,255,255,0.2)', marginTop:2 }}>⏱ {dur}min</div>
+                            style={{ borderRadius:7, padding:'5px 7px', marginBottom:2, background:(a?.color||'#10b981')+'22', border:`1.5px solid ${(a?.color||'#10b981')}40`, cursor:'grab', userSelect:'none', opacity:dragId===e.id?0.4:1, transition:'opacity 0.1s' }}>
+                            <div style={{ fontSize:10, fontWeight:800, color:a?.color||'#10b981', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{a?.name}</div>
+                            <div className="text-surface-900/70 dark:text-white/70" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{g?.name} · {t?.name?.split(' ')[0]}</div>
+                            <div className="text-surface-900/50 dark:text-white/40" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>🏛 {r?.name} · {e.startTime}–{e.endTime}</div>
+                            <div className="text-surface-900/40 dark:text-white/30" style={{ fontSize:8, marginTop:2 }}>⏱ {dur}min</div>
                           </div>
                         );
                       })}
                       {!evs.length && (
-                        <div style={{ height:'100%', minHeight:44, display:'flex', alignItems:'center', justifyContent:'center', color:'rgba(255,255,255,0.07)', fontSize:20, fontWeight:200 }}>+</div>
+                        <div className="text-surface-900/10 dark:text-white/10" style={{ height:'100%', minHeight:44, display:'flex', alignItems:'center', justifyContent:'center', fontSize:20, fontWeight:200 }}>+</div>
                       )}
                     </div>
                   );

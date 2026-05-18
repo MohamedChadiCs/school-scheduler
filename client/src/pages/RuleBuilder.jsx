@@ -334,7 +334,7 @@ function RuleFormModal({ rule, onSave, onClose, teachers, groups, activities, cl
           <input type="number" min={1} max={10} className="input" value={form.priority} onChange={e => set('priority', +e.target.value)} />
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 0 }}>
-          <div className="text-xs text-white/30 pb-1">
+          <div className="text-xs text-surface-900/30 dark:text-white/30 pb-1">
             {form.blocks.length} block{form.blocks.length !== 1 ? 's' : ''} on canvas
           </div>
         </div>
@@ -435,39 +435,39 @@ export default function RuleBuilder() {
           <h1 className="page-title flex items-center gap-2">
             <Puzzle size={20} className="text-brand-400" /> Rule Builder
           </h1>
-          <p className="text-white/40 text-sm mt-1">Visual drag-and-drop scheduling constraints</p>
+          <p className="text-surface-900/40 dark:text-white/40 text-sm mt-1">Visual drag-and-drop scheduling constraints</p>
         </div>
         <button onClick={() => setModal({})} className="btn-primary"><Plus size={16} />New Rule</button>
       </div>
 
-      <div className="card p-3 mb-5 border-brand-500/20 bg-brand-500/5 text-xs text-white/50">
+      <div className="card p-3 mb-5 border-brand-500/20 bg-brand-500/5 text-xs text-surface-900/50 dark:text-white/50">
         <Info size={13} className="inline text-brand-400 mr-1.5" />
-        <b className="text-white">Hard rules</b> are strictly enforced — schedule generator will never violate them.
-        &nbsp;<b className="text-white">Soft rules</b> are preferences applied when possible.
+        <b className="text-surface-900 dark:text-white">Hard rules</b> are strictly enforced — schedule generator will never violate them.
+        &nbsp;<b className="text-surface-900 dark:text-white">Soft rules</b> are preferences applied when possible.
         Rules are evaluated live during schedule generation.
       </div>
 
       {loading ? (
         <div className="flex justify-center py-20"><Spinner size="lg" /></div>
       ) : rules.length === 0 ? (
-        <div className="card p-12 text-center text-white/25 text-sm">
+        <div className="card p-12 text-center text-surface-900/25 dark:text-white/25 text-sm">
           <Puzzle size={40} className="mx-auto mb-3 opacity-20" />
           No rules yet — create your first scheduling rule!
         </div>
       ) : (
         <div className="space-y-3">
           {rules.map(rule => (
-            <div key={rule.id} className={`card transition-all duration-200 hover:border-white/20 ${!rule.enabled ? 'opacity-50' : ''}`}>
+            <div key={rule.id} className={`card transition-all duration-200 hover:border-black/20 dark:border-white/20 ${!rule.enabled ? 'opacity-50' : ''}`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${rule.ruleType === 'hard' ? 'bg-red-500/15 text-red-400 border-red-500/25' : 'bg-blue-500/15 text-blue-400 border-blue-500/25'}`}>
                       {rule.ruleType === 'hard' ? '🔴 Hard' : '🔵 Soft'}
                     </span>
-                    <span className="font-display font-bold text-white text-sm">{rule.name}</span>
-                    <span className="text-xs text-white/25">Priority {rule.priority}</span>
+                    <span className="font-display font-bold text-surface-900 dark:text-white text-sm">{rule.name}</span>
+                    <span className="text-xs text-surface-900/25 dark:text-white/25">Priority {rule.priority}</span>
                   </div>
-                  {rule.description && <div className="text-xs text-white/45 mb-2">{rule.description}</div>}
+                  {rule.description && <div className="text-xs text-surface-900/45 dark:text-white/45 mb-2">{rule.description}</div>}
                   <div className="flex flex-wrap gap-1.5">
                     {rule.blocks?.map(b => (
                       <span key={b.id} style={{ background: b.color + '18', color: b.color, border: `1px solid ${b.color}30` }}
@@ -479,12 +479,12 @@ export default function RuleBuilder() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button onClick={() => toggle(rule.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${rule.enabled ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-white/30 bg-white/5 border-white/10'}`}>
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${rule.enabled ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-surface-900/30 dark:text-white/30 bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10'}`}>
                     {rule.enabled ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
                     {rule.enabled ? 'On' : 'Off'}
                   </button>
-                  <button onClick={() => setModal(rule)} className="p-1.5 rounded-lg hover:bg-white/8 text-white/40 hover:text-white transition-all"><Info size={14} /></button>
-                  <button onClick={() => setConfirmDel(rule)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-white/40 hover:text-red-400 transition-all"><Trash2 size={14} /></button>
+                  <button onClick={() => setModal(rule)} className="p-1.5 rounded-lg hover:bg-black/8 dark:bg-white/8 text-surface-900/40 dark:text-white/40 hover:text-surface-900 dark:text-white transition-all"><Info size={14} /></button>
+                  <button onClick={() => setConfirmDel(rule)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-surface-900/40 dark:text-white/40 hover:text-red-400 transition-all"><Trash2 size={14} /></button>
                 </div>
               </div>
             </div>
@@ -503,7 +503,7 @@ export default function RuleBuilder() {
 
       {confirmDel && (
         <Modal open onClose={() => setConfirmDel(null)} title="Delete Rule" size="sm">
-          <p className="text-white/60 text-sm mb-5">Delete rule "{confirmDel.name}"? This cannot be undone.</p>
+          <p className="text-surface-900/60 dark:text-white/60 text-sm mb-5">Delete rule "{confirmDel.name}"? This cannot be undone.</p>
           <div className="flex gap-3">
             <button onClick={() => setConfirmDel(null)} className="btn-secondary flex-1 justify-center">Cancel</button>
             <button onClick={() => { del(confirmDel.id); setConfirmDel(null); }} className="btn-danger flex-1 justify-center">
