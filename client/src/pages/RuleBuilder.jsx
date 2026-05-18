@@ -95,25 +95,69 @@ function BlockValueEditor({ blk, onChange, teachers, groups, activities, classro
   return null;
 }
 
-function RuleCanvas({ blocks, onBlockUpdate, onBlockRemove, teachers, groups, activities, classrooms }) {
+function RuleCanvas({ blocks, onBlockUpdate, onBlockRemove, teachers, groups, activities, classrooms, pan, setPan }) {
   const canvasRef = useRef(null);
   const dragState = useRef(null);
+  const panRef = useRef(pan);
+  useEffect(() => { panRef.current = pan; }, [pan]);
   const upd = useCallback((id, upd) => onBlockUpdate(id, upd), [onBlockUpdate]);
 
   useEffect(() => {
+    const getEvt = e => e.touches ? e.touches[0] : e;
     const mv = e => {
       if (!dragState.current) return;
-      const rect = canvasRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const x = Math.max(0, Math.min(e.clientX - rect.left - dragState.current.ox, rect.width - 185));
-      const y = Math.max(0, Math.min(e.clientY - rect.top  - dragState.current.oy, rect.height - 120));
-      upd(dragState.current.id, { posX: x, posY: y });
+      const evt = getEvt(e);
+      if (dragState.current.type === 'pan') {
+        setPan({
+          x: dragState.current.initPanX + (evt.clientX - dragState.current.startX),
+          y: dragState.current.initPanY + (evt.clientY - dragState.current.startY)
+        });
+      } else if (dragState.current.type === 'block') {
+        const rect = canvasRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const x = evt.clientX - rect.left - dragState.current.ox - panRef.current.x;
+        const y = evt.clientY - rect.top  - dragState.current.oy - panRef.current.y;
+        upd(dragState.current.id, { posX: x, posY: y });
+      }
     };
     const up = () => { dragState.current = null; };
     window.addEventListener('mousemove', mv);
     window.addEventListener('mouseup', up);
-    return () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
-  }, [upd]);
+    window.addEventListener('touchmove', mv, { passive: false });
+    window.addEventListener('touchend', up);
+    return () => { 
+      window.removeEventListener('mousemove', mv); 
+      window.removeEventListener('mouseup', up); 
+      window.removeEventListener('touchmove', mv);
+      window.removeEventListener('touchend', up);
+    };
+  }, [upd, setPan]);
+
+  const handleCanvasDown = e => {
+    if (e.target.closest('.rule-block')) return;
+    const evt = e.touches ? e.touches[0] : e;
+    dragState.current = {
+      type: 'pan',
+      startX: evt.clientX,
+      startY: evt.clientY,
+      initPanX: panRef.current.x,
+      initPanY: panRef.current.y
+    };
+  };
+
+  const handleBlockDown = (e, blk) => {
+    if (e.target.closest('select,input,button')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const evt = e.touches ? e.touches[0] : e;
+    const rect = canvasRef.current.getBoundingClientRect();
+    dragState.current = { 
+      type: 'block', 
+      id: blk.id, 
+      ox: evt.clientX - rect.left - blk.posX - panRef.current.x, 
+      oy: evt.clientY - rect.top - blk.posY - panRef.current.y 
+    };
+  };
 
   const getLabel = (blk) => {
     if (!blk.value) return null;
@@ -128,85 +172,89 @@ function RuleCanvas({ blocks, onBlockUpdate, onBlockRemove, teachers, groups, ac
   return (
     <div
       ref={canvasRef}
+      onMouseDown={handleCanvasDown}
+      onTouchStart={handleCanvasDown}
       style={{
         flex: 1, position: 'relative', minHeight: 360,
         background: 'radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px)',
-        backgroundSize: '22px 22px', borderRadius: 14,
+        backgroundSize: '22px 22px', 
+        backgroundPosition: `${pan.x}px ${pan.y}px`,
+        borderRadius: 14,
         border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden',
+        cursor: 'grab'
       }}
     >
-      {blocks.length === 0 && (
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.12)', fontSize: 13, gap: 8, pointerEvents: 'none' }}>
-          <span style={{ fontSize: 32 }}>🧩</span>
-          Drag blocks from the palette to build your rule
-        </div>
-      )}
+      <div style={{ position: 'absolute', inset: 0, transform: `translate(${pan.x}px, ${pan.y}px)`, pointerEvents: 'none' }}>
+        {blocks.length === 0 && (
+          <div style={{ position: 'absolute', left: -pan.x, top: -pan.y, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.12)', fontSize: 13, gap: 8, pointerEvents: 'none' }}>
+            <span style={{ fontSize: 32 }}>🧩</span>
+            Drag blocks from the palette to build your rule
+          </div>
+        )}
 
-      {/* SVG connector lines */}
-      <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-        {blocks.map((blk, i) => {
-          if (i === 0) return null;
-          const prev = blocks[i - 1];
-          const x1 = prev.posX + 92, y1 = prev.posY + 38;
-          const x2 = blk.posX + 10, y2 = blk.posY + 38;
-          const mx = (x1 + x2) / 2;
+        <svg style={{ position: 'absolute', overflow: 'visible', pointerEvents: 'none' }}>
+          {blocks.map((blk, i) => {
+            if (i === 0) return null;
+            const prev = blocks[i - 1];
+            const x1 = prev.posX + 92, y1 = prev.posY + 38;
+            const x2 = blk.posX + 10, y2 = blk.posY + 38;
+            const mx = (x1 + x2) / 2;
+            return (
+              <g key={blk.id}>
+                <path d={`M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`}
+                  stroke="rgba(255,255,255,0.18)" strokeWidth="2" fill="none" strokeDasharray="5 3" />
+                <circle cx={x1} cy={y1} r="5" fill={prev.color} opacity="0.7" />
+                <circle cx={x2} cy={y2} r="5" fill={blk.color} opacity="0.7" />
+              </g>
+            );
+          })}
+        </svg>
+
+        {blocks.map(blk => {
+          const def = allDefs.find(d => d.kind === blk.blockKind) || {};
+          const valLabel = getLabel(blk);
           return (
-            <g key={blk.id}>
-              <path d={`M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`}
-                stroke="rgba(255,255,255,0.18)" strokeWidth="2" fill="none" strokeDasharray="5 3" />
-              <circle cx={x1} cy={y1} r="5" fill={prev.color} opacity="0.7" />
-              <circle cx={x2} cy={y2} r="5" fill={blk.color} opacity="0.7" />
-            </g>
+            <div
+              key={blk.id}
+              className="rule-block"
+              onMouseDown={e => handleBlockDown(e, blk)}
+              onTouchStart={e => handleBlockDown(e, blk)}
+              style={{
+                position: 'absolute', left: blk.posX, top: blk.posY, width: 185,
+                borderRadius: 14, padding: '10px 12px', userSelect: 'none', pointerEvents: 'auto', zIndex: 10,
+                background: `linear-gradient(135deg, ${blk.color}30, ${blk.color}14)`,
+                border: `2px solid ${blk.color}50`,
+                boxShadow: `0 4px 16px ${blk.color}20`,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 14 }}>{blk.icon || def.icon}</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{blk.label}</span>
+                </div>
+                <button
+                  onMouseDown={e => e.stopPropagation()}
+                  onTouchStart={e => e.stopPropagation()}
+                  onClick={() => onBlockRemove(blk.id)}
+                  style={{ width: 16, height: 16, borderRadius: 5, background: 'rgba(0,0,0,0.4)', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >✕</button>
+              </div>
+              {valLabel && (
+                <div style={{ fontSize: 9, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: blk.color + '30', color: blk.color, marginBottom: 4 }}>
+                  {valLabel}
+                </div>
+              )}
+              <div onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
+                <BlockValueEditor
+                  blk={blk}
+                  onChange={val => onBlockUpdate(blk.id, { value: val })}
+                  teachers={teachers} groups={groups} activities={activities} classrooms={classrooms}
+                />
+              </div>
+            </div>
           );
         })}
-      </svg>
-
-      {blocks.map(blk => {
-        const def = allDefs.find(d => d.kind === blk.blockKind) || {};
-        const valLabel = getLabel(blk);
-        return (
-          <div
-            key={blk.id}
-            onMouseDown={e => {
-              if (e.target.closest('select,input,button')) return;
-              e.preventDefault();
-              const rect = canvasRef.current.getBoundingClientRect();
-              dragState.current = { id: blk.id, ox: e.clientX - rect.left - blk.posX, oy: e.clientY - rect.top - blk.posY };
-            }}
-            style={{
-              position: 'absolute', left: blk.posX, top: blk.posY, width: 185,
-              borderRadius: 14, padding: '10px 12px', userSelect: 'none', cursor: 'grab', zIndex: 10,
-              background: `linear-gradient(135deg, ${blk.color}30, ${blk.color}14)`,
-              border: `2px solid ${blk.color}50`,
-              boxShadow: `0 4px 16px ${blk.color}20`,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 14 }}>{blk.icon || def.icon}</span>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{blk.label}</span>
-              </div>
-              <button
-                onMouseDown={e => e.stopPropagation()}
-                onClick={() => onBlockRemove(blk.id)}
-                style={{ width: 16, height: 16, borderRadius: 5, background: 'rgba(0,0,0,0.4)', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              >✕</button>
-            </div>
-            {valLabel && (
-              <div style={{ fontSize: 9, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: blk.color + '30', color: blk.color, marginBottom: 4 }}>
-                {valLabel}
-              </div>
-            )}
-            <div onMouseDown={e => e.stopPropagation()}>
-              <BlockValueEditor
-                blk={blk}
-                onChange={val => onBlockUpdate(blk.id, { value: val })}
-                teachers={teachers} groups={groups} activities={activities} classrooms={classrooms}
-              />
-            </div>
-          </div>
-        );
-      })}
+      </div>
     </div>
   );
 }
@@ -221,6 +269,7 @@ function RuleFormModal({ rule, onSave, onClose, teachers, groups, activities, cl
   });
   const [saving, setSaving] = useState(false);
   const [openCat, setOpenCat] = useState('Conditions');
+  const [pan, setPan] = useState({ x: 0, y: 0 });
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -233,8 +282,8 @@ function RuleFormModal({ rule, onSave, onClose, teachers, groups, activities, cl
       icon: def.icon,
       color: def.color,
       value: null,
-      posX: 20 + (form.blocks.length % 4) * 200,
-      posY: 20 + Math.floor(form.blocks.length / 4) * 160,
+      posX: -pan.x + 20 + (form.blocks.length % 4) * 200,
+      posY: -pan.y + 20 + Math.floor(form.blocks.length / 4) * 160,
     };
     set('blocks', [...form.blocks, newBlock]);
   };
@@ -328,6 +377,7 @@ function RuleFormModal({ rule, onSave, onClose, teachers, groups, activities, cl
         {/* Canvas */}
         <RuleCanvas
           blocks={form.blocks}
+          pan={pan} setPan={setPan}
           onBlockUpdate={updateBlock}
           onBlockRemove={removeBlock}
           teachers={teachers} groups={groups} activities={activities} classrooms={classrooms}
