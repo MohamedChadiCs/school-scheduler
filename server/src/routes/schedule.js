@@ -6,12 +6,13 @@ import { generateSchedule, detectConflicts, validateSession } from '../services/
 export const scheduleRouter = Router();
 scheduleRouter.use(authenticate);
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
 function timeToMinutes(t) {
   const [h, m] = t.split(':').map(Number);
   return h * 60 + (m || 0);
 }
 function minutesToTime(mins) {
-  return `${Math.floor(mins/60).toString().padStart(2,'0')}:${(mins%60).toString().padStart(2,'0')}`;
+  return `${Math.floor(mins / 60).toString().padStart(2, '0')}:${(mins % 60).toString().padStart(2, '0')}`;
 }
 function computeEndTime(startTime, durationMinutes) {
   return minutesToTime(timeToMinutes(startTime) + durationMinutes);
@@ -22,24 +23,33 @@ function timeToSlotIndex(t) {
   return idx >= 0 ? idx : 0;
 }
 
+// ── GET /api/schedule ─────────────────────────────────────────────────────────
 scheduleRouter.get('/', async (req, res, next) => {
   try {
     const { timetableId } = req.query;
     const where = timetableId ? { timetableId } : {};
-    const entries = db.scheduleEntry.findMany({ where, include: { teacher: true, activity: true, group: true, classroom: true } });
+    const entries = await db.scheduleEntry.findMany({
+      where,
+      include: { teacher: true, activity: true, group: true, classroom: true },
+    });
     res.json(entries);
   } catch (e) { next(e); }
 });
 
+// ── POST /api/schedule/generate ───────────────────────────────────────────────
 scheduleRouter.post('/generate', async (req, res, next) => {
   try {
-    const { timetableId } = req.body;
+    const { timetableId, maximizeVariance, variateTeacher } = req.body;
     if (!timetableId) return res.status(400).json({ error: 'timetableId required' });
-    const result = await generateSchedule(timetableId);
+    const result = await generateSchedule(timetableId, {
+      maximizeVariance: !!maximizeVariance,
+      variateTeacher: !!variateTeacher,
+    });
     res.json(result);
   } catch (e) { next(e); }
 });
 
+// ── GET /api/schedule/conflicts ───────────────────────────────────────────────
 scheduleRouter.get('/conflicts', async (req, res, next) => {
   try {
     const { timetableId } = req.query;
@@ -49,6 +59,7 @@ scheduleRouter.get('/conflicts', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ── POST /api/schedule/entries ────────────────────────────────────────────────
 scheduleRouter.post('/entries', async (req, res, next) => {
   try {
     const { teacherId, activityId, groupId, classroomId, dayOfWeek, startTime, timetableId } = req.body;
@@ -56,16 +67,18 @@ scheduleRouter.post('/entries', async (req, res, next) => {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    const activity = db.activity.findUnique({ where: { id: activityId } });
+    const activity = await db.activity.findUnique({ where: { id: activityId } });
     if (!activity) return res.status(404).json({ error: 'Activity not found' });
 
     const endTime = computeEndTime(startTime, activity.durationMinutes);
     const slotIndex = timeToSlotIndex(startTime);
 
-    const validation = validateSession({ teacherId, activityId, groupId, classroomId, dayOfWeek, startTime, endTime, timetableId, excludeId: null });
+    const validation = await validateSession({
+      teacherId, activityId, groupId, classroomId, dayOfWeek, startTime, endTime, timetableId, excludeId: null,
+    });
     if (!validation.valid) return res.status(422).json({ error: validation.errors.join('\n') });
 
-    const entry = db.scheduleEntry.create({
+    const entry = await db.scheduleEntry.create({
       data: { teacherId, activityId, groupId, classroomId, dayOfWeek, slotIndex, startTime, endTime, timetableId, status: 'scheduled' },
       include: { teacher: true, activity: true, group: true, classroom: true },
     });
@@ -73,29 +86,34 @@ scheduleRouter.post('/entries', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ── PUT /api/schedule/entries/:id ─────────────────────────────────────────────
 scheduleRouter.put('/entries/:id', async (req, res, next) => {
   try {
     const { teacherId, activityId, groupId, classroomId, dayOfWeek, startTime } = req.body;
-    const existing = db.scheduleEntry.findUnique({ where: { id: req.params.id } });
+    const existing = await db.scheduleEntry.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ error: 'Session not found' });
 
-    const tid = teacherId ?? existing.teacherId;
-    const aid = activityId ?? existing.activityId;
-    const gid = groupId ?? existing.groupId;
-    const cid = classroomId ?? existing.classroomId;
-    const day = dayOfWeek ?? existing.dayOfWeek;
-    const sTime = startTime ?? existing.startTime;
+    const tid  = teacherId    ?? existing.teacherId;
+    const aid  = activityId   ?? existing.activityId;
+    const gid  = groupId      ?? existing.groupId;
+    const cid  = classroomId  ?? existing.classroomId;
+    const day  = dayOfWeek    ?? existing.dayOfWeek;
+    const sTime = startTime   ?? existing.startTime;
 
-    const activity = db.activity.findUnique({ where: { id: aid } });
+    const activity = await db.activity.findUnique({ where: { id: aid } });
     if (!activity) return res.status(404).json({ error: 'Activity not found' });
 
     const endTime = computeEndTime(sTime, activity.durationMinutes);
     const slotIndex = timeToSlotIndex(sTime);
 
-    const validation = validateSession({ teacherId: tid, activityId: aid, groupId: gid, classroomId: cid, dayOfWeek: day, startTime: sTime, endTime, timetableId: existing.timetableId, excludeId: req.params.id });
+    const validation = await validateSession({
+      teacherId: tid, activityId: aid, groupId: gid, classroomId: cid,
+      dayOfWeek: day, startTime: sTime, endTime,
+      timetableId: existing.timetableId, excludeId: req.params.id,
+    });
     if (!validation.valid) return res.status(422).json({ error: validation.errors.join('\n') });
 
-    const entry = db.scheduleEntry.update({
+    const entry = await db.scheduleEntry.update({
       where: { id: req.params.id },
       data: { teacherId: tid, activityId: aid, groupId: gid, classroomId: cid, dayOfWeek: day, slotIndex, startTime: sTime, endTime },
       include: { teacher: true, activity: true, group: true, classroom: true },
@@ -104,16 +122,19 @@ scheduleRouter.put('/entries/:id', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ── DELETE /api/schedule/entries/:id ─────────────────────────────────────────
 scheduleRouter.delete('/entries/:id', async (req, res, next) => {
   try {
-    db.scheduleEntry.delete({ where: { id: req.params.id } });
+    await db.scheduleEntry.delete({ where: { id: req.params.id } });
     res.json({ success: true });
   } catch (e) { next(e); }
 });
 
+// ── DELETE /api/schedule/timetable/:timetableId ───────────────────────────────
 scheduleRouter.delete('/timetable/:timetableId', async (req, res, next) => {
   try {
-    db.scheduleEntry.deleteMany({ where: { timetableId: req.params.timetableId } });
+    await db.scheduleEntry.deleteMany({ where: { timetableId: req.params.timetableId } });
     res.json({ success: true });
   } catch (e) { next(e); }
 });
+

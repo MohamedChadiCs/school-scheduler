@@ -5,15 +5,17 @@ import { authenticate } from '../middleware/auth.js';
 export const timetablesRouter = Router();
 timetablesRouter.use(authenticate);
 
-timetablesRouter.get('/', (req, res, next) => {
+// ── GET /api/timetables ───────────────────────────────────────────────────────
+timetablesRouter.get('/', async (req, res, next) => {
   try {
-    res.json(db.timetable.findMany());
+    res.json(await db.timetable.findMany());
   } catch (e) { next(e); }
 });
 
-timetablesRouter.get('/:id', (req, res, next) => {
+// ── GET /api/timetables/:id ───────────────────────────────────────────────────
+timetablesRouter.get('/:id', async (req, res, next) => {
   try {
-    const tt = db.timetable.findUnique({
+    const tt = await db.timetable.findUnique({
       where: { id: req.params.id },
       include: { entries: { include: { teacher: true, activity: true, group: true, classroom: true } } },
     });
@@ -22,31 +24,37 @@ timetablesRouter.get('/:id', (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-timetablesRouter.post('/', (req, res, next) => {
+// ── POST /api/timetables ──────────────────────────────────────────────────────
+timetablesRouter.post('/', async (req, res, next) => {
   try {
     const { name, description } = req.body;
     if (!name) return res.status(400).json({ error: 'Name required' });
-    const tt = db.timetable.create({ data: { name, description } });
+    const tt = await db.timetable.create({ data: { name, description } });
     res.status(201).json(tt);
   } catch (e) { next(e); }
 });
 
-timetablesRouter.put('/:id', (req, res, next) => {
+// ── PUT /api/timetables/:id ───────────────────────────────────────────────────
+timetablesRouter.put('/:id', async (req, res, next) => {
   try {
     const { name, description, isActive } = req.body;
-    const tt = db.timetable.update({ where: { id: req.params.id }, data: { name, description, isActive } });
+    const tt = await db.timetable.update({
+      where: { id: req.params.id },
+      data: { name, description, isActive },
+    });
     res.json(tt);
   } catch (e) { next(e); }
 });
 
-timetablesRouter.post('/:id/duplicate', (req, res, next) => {
+// ── POST /api/timetables/:id/duplicate ───────────────────────────────────────
+timetablesRouter.post('/:id/duplicate', async (req, res, next) => {
   try {
-    const source = db.timetable.findUnique({
+    const source = await db.timetable.findUnique({
       where: { id: req.params.id },
       include: { entries: true },
     });
     if (!source) return res.status(404).json({ error: 'Not found' });
-    const copy = db.timetable.create({
+    const copy = await db.timetable.create({
       data: {
         name: `${source.name} (copy)`,
         description: source.description,
@@ -64,9 +72,48 @@ timetablesRouter.post('/:id/duplicate', (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-timetablesRouter.delete('/:id', (req, res, next) => {
+// ── DELETE /api/timetables/:id ────────────────────────────────────────────────
+timetablesRouter.delete('/:id', async (req, res, next) => {
   try {
-    db.timetable.delete({ where: { id: req.params.id } });
+    await db.timetable.delete({ where: { id: req.params.id } });
     res.json({ success: true });
+  } catch (e) { next(e); }
+});
+
+// ── POST /api/timetables/:id/email-teachers ───────────────────────────────────
+timetablesRouter.post('/:id/email-teachers', async (req, res, next) => {
+  try {
+    const { customMessage } = req.body;
+    const { id } = req.params;
+
+    const timetable = await db.timetable.findUnique({
+      where: { id },
+      include: { entries: true },
+    });
+    if (!timetable) return res.status(404).json({ error: 'Timetable not found' });
+
+    const settings = await db.settings.get();
+    const missing = ['smtpHost', 'smtpUser', 'smtpPass', 'senderEmail'].filter(k => !settings[k]);
+    if (missing.length > 0) {
+      return res.status(400).json({
+        error: `SMTP not fully configured. Missing: ${missing.join(', ')}. Please update Settings.`,
+      });
+    }
+
+    const [teachers, activities, groups, classrooms] = await Promise.all([
+      db.teacher.findMany(),
+      db.activity.findMany(),
+      db.group.findMany(),
+      db.classroom.findMany(),
+    ]);
+    const entries = timetable.entries || [];
+
+    const { sendScheduleEmails } = await import('../services/emailService.js');
+    const result = await sendScheduleEmails({
+      settings, timetable, entries, teachers, activities, groups, classrooms,
+      customMessage: customMessage || '',
+    });
+
+    res.json(result);
   } catch (e) { next(e); }
 });

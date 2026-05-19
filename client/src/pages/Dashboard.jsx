@@ -23,7 +23,7 @@ export default function Dashboard() {
   const { stats, recentEntries = [], entriesByDay = [], topActivities = [] } = data || {};
 
   return (
-    <div className="space-y-7 animate-slide-up" style={{ padding: 28 }}>
+    <div className="space-y-7 animate-slide-up px-4 py-5 md:px-7 md:py-7">
       <div>
         <h1 className="page-title">Dashboard</h1>
         <p className="text-surface-900/40 dark:text-white/40 mt-1 text-sm">Platform overview — everything at a glance.</p>
@@ -104,7 +104,7 @@ export default function Dashboard() {
       {recentEntries.length > 0 && (
         <div className="card p-5">
           <h2 className="section-title mb-4 flex items-center gap-2">
-            <Calendar size={15} className="text-emerald-400" /> Recent Sessions
+            <Calendar size={15} className="text-brand-400" /> Recent Sessions
           </h2>
           <div className="space-y-1.5">
             {recentEntries.map(e => (

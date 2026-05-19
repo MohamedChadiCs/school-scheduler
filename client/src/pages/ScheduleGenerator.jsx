@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Play, Trash2, CheckCircle, AlertTriangle, RefreshCw, Plus } from 'lucide-react';
+import { Play, Trash2, CheckCircle, AlertTriangle, Plus } from 'lucide-react';
 import Spinner from '../components/ui/Spinner.jsx';
 import api from '../utils/api.js';
 
@@ -16,6 +16,8 @@ export default function ScheduleGenerator() {
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [maximizeVariance, setMaximizeVariance] = useState(false);
+  const [variateTeacher, setVariateTeacher] = useState(false);
 
   const loadStatic = async () => {
     const [tt, g, a] = await Promise.all([
@@ -48,7 +50,11 @@ export default function ScheduleGenerator() {
     if (!activeTimetableId) { alert('Select or create a timetable first'); return; }
     setGenerating(true); setResult(null);
     try {
-      const { data } = await api.post('/schedule/generate', { timetableId: activeTimetableId });
+      const { data } = await api.post('/schedule/generate', {
+        timetableId: activeTimetableId,
+        maximizeVariance,
+        variateTeacher,
+      });
       setResult(data);
       await loadEntries(activeTimetableId);
     } catch (e) {
@@ -84,15 +90,33 @@ export default function ScheduleGenerator() {
       const neededMins = r.sessionsPerWeek * (a?.durationMinutes || 60);
       return { ...r, actName: a?.name, color: a?.color, scheduledMins, neededMins, ok: scheduledMins >= neededMins };
     });
+
+    if (g.mainTeacherId && g.mainSessionHours > 0) {
+      const scheduledMins = ge.filter(e => e.activityId === 'main-' + g.id).reduce((sum, e) => {
+        const [sh, sm] = e.startTime.split(':').map(Number);
+        const [eh, em] = e.endTime.split(':').map(Number);
+        return sum + ((eh * 60 + em) - (sh * 60 + sm));
+      }, 0);
+      const neededMins = g.mainSessionHours * 60;
+      reqs.unshift({
+        activityId: 'main-' + g.id,
+        actName: 'Main Session',
+        color: '#10b981',
+        scheduledMins,
+        neededMins,
+        ok: scheduledMins >= neededMins
+      });
+    }
+
     const allowedDays = parseAllowedDays(g.allowedDays);
     return { group: g, reqs, met: reqs.filter(r => r.ok).length, total: reqs.length, allowedDays };
   });
 
   return (
-    <div style={{ padding: 28 }} className="space-y-6 animate-slide-up">
+    <div className="space-y-6 animate-slide-up px-4 py-5 md:px-7 md:py-7">
       <div>
         <h1 className="page-title flex items-center gap-2">
-          <Play size={20} className="text-emerald-400" /> Schedule Generator
+          <Play size={20} className="text-brand-400" /> Schedule Generator
         </h1>
         <p className="text-surface-900/40 dark:text-white/40 text-sm mt-1">
           Automatically generates schedules respecting group allowed days/hours, teacher availability, room capacity and all active rules
@@ -129,26 +153,91 @@ export default function ScheduleGenerator() {
                 <Trash2 size={14} /> Clear
               </button>
             )}
-            <button onClick={() => loadEntries(activeTimetableId)} className="btn-secondary py-2.5">
-              <RefreshCw size={14} />
-            </button>
             <button onClick={createAndSelect} className="btn-secondary py-2.5">
               <Plus size={14} /> New Timetable
             </button>
           </div>
         </div>
 
+        {/* Variance toggle */}
+        <div className="mt-5 pt-4 border-t border-brand-500/20">
+          <div
+            onClick={() => setMaximizeVariance(v => !v)}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer select-none transition-all duration-200 ${
+              maximizeVariance
+                ? 'bg-brand-500/10 border-brand-500/40 hover:bg-brand-500/15'
+                : 'bg-white/4 border-brand-500/20 hover:border-white/15'
+            }`}
+          >
+            {/* Toggle pill */}
+            <div className={`relative w-9 h-5 rounded-full transition-colors duration-200 flex-shrink-0 ${
+              maximizeVariance ? 'bg-brand-500' : 'bg-white/15'
+            }`}>
+              <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200 ${
+                maximizeVariance ? 'left-[18px]' : 'left-0.5'
+              }`} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className={`text-sm font-semibold ${
+                maximizeVariance ? 'text-brand-400' : 'text-white/60'
+              }`}>
+                Different from other timetables
+              </div>
+              <div className="text-xs text-white/35 mt-0.5">
+                {maximizeVariance
+                  ? '✓ Engine will scan all existing timetables and prefer unused time slots'
+                  : 'Off — engine generates normally without checking other timetables'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Variate Teacher toggle */}
+        <div className="mt-3 pt-3 border-t border-brand-500/10">
+          <div
+            onClick={() => setVariateTeacher(v => !v)}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer select-none transition-all duration-200 ${
+              variateTeacher
+                ? 'bg-brand-500/10 border-brand-500/40 hover:bg-brand-500/15'
+                : 'bg-white/4 border-brand-500/20 hover:border-white/15'
+            }`}
+          >
+            {/* Toggle pill */}
+            <div className={`relative w-9 h-5 rounded-full transition-colors duration-200 flex-shrink-0 ${
+              variateTeacher ? 'bg-brand-500' : 'bg-white/15'
+            }`}>
+              <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200 ${
+                variateTeacher ? 'left-[18px]' : 'left-0.5'
+              }`} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className={`text-sm font-semibold ${
+                variateTeacher ? 'text-brand-400' : 'text-white/60'
+              }`}>
+                Variate Teacher (Additional Activities)
+              </div>
+              <div className="text-xs text-white/35 mt-0.5">
+                {variateTeacher
+                  ? '✓ Engine will try its best to use teachers different from the main session teacher'
+                  : 'Off — engine assigns any capable teacher normally'}
+              </div>
+            </div>
+          </div>
+        </div>
+
         {generating && (
           <div className="mt-4 p-3 rounded-xl bg-brand-500/8 border border-brand-500/20 text-xs text-brand-300 flex items-center gap-2">
             <Spinner size="sm" />
-            Running engine — matching teachers to activities, respecting group allowed days/hours, room capacity and rules...
+            {maximizeVariance
+              ? 'Scanning existing timetables to find least-used slots…'
+              : 'Running engine — matching teachers to activities, respecting constraints…'}
           </div>
         )}
       </div>
 
       {/* Result */}
       {result && (
-        <div className={`card p-5 ${result.error ? 'border-red-500/30 bg-red-500/5' : result.conflicts?.length ? 'border-amber-500/30 bg-amber-500/5' : 'border-emerald-500/30 bg-emerald-500/5'}`}>
+        <div className={`card p-5 ${result.error ? 'border-red-500/30 bg-red-500/5' : result.conflicts?.length ? 'border-amber-500/30 bg-amber-500/5' : 'border-brand-500/30 bg-brand-500/5'}`}>
           {result.error ? (
             <div className="flex items-center gap-2 text-red-400 font-semibold">{result.error}</div>
           ) : (
@@ -192,13 +281,13 @@ export default function ScheduleGenerator() {
           <h2 className="section-title mb-4">Weekly Requirements Coverage</h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             {byGroup.map(({ group, reqs, met, total, allowedDays }) => (
-              <div key={group.id} className="rounded-xl p-4 border border-black/8 dark:border-white/8 bg-black/3 dark:bg-white/3">
+              <div key={group.id} className="rounded-xl p-4 border border-black/8 dark:border-brand-500/20 bg-black/3 dark:bg-white/3">
                 <div className="flex items-center justify-between mb-2">
                   <div>
                     <div className="font-display font-bold text-lg text-surface-900 dark:text-white">{group.name}</div>
                     <div className="text-xs text-surface-900/35 dark:text-white/35">{group.level}</div>
                   </div>
-                  <span className={`text-xs font-bold px-2 py-1 rounded-lg ${met === total ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
+                  <span className={`text-xs font-bold px-2 py-1 rounded-lg ${met === total ? 'bg-brand-500/15 text-brand-400' : 'bg-amber-500/15 text-amber-400'}`}>
                     {met}/{total}
                   </span>
                 </div>
@@ -214,14 +303,14 @@ export default function ScheduleGenerator() {
                 <div className="text-xs text-surface-900/30 dark:text-white/30 mb-2">🕐 {group.allowedStart}–{group.allowedEnd}</div>
 
                 <div className="h-1.5 bg-black/8 dark:bg-white/8 rounded-full mb-3 overflow-hidden">
-                  <div className={`h-full rounded-full ${met === total ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                  <div className={`h-full rounded-full ${met === total ? 'bg-brand-500' : 'bg-amber-500'}`}
                     style={{ width: total > 0 ? `${Math.round(met/total*100)}%` : '0%' }} />
                 </div>
                 {reqs.map(r => (
-                  <div key={r.activityId} className="flex items-center gap-2 text-xs py-1.5 border-b border-black/5 dark:border-white/5">
-                    <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${r.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                  <div key={r.activityId} className="flex items-center gap-2 text-xs py-1.5 border-b border-black/5 dark:border-brand-500/15">
+                    <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${r.ok ? 'bg-brand-400' : 'bg-amber-400'}`} />
                     <span className="flex-1 text-surface-900/55 dark:text-white/55 truncate">{r.actName}</span>
-                    <span className={`font-mono font-bold ${r.ok ? 'text-emerald-400' : 'text-amber-400'}`}>{(r.scheduledMins / 60).toFixed(1)}h/{(r.neededMins / 60).toFixed(1)}h</span>
+                    <span className={`font-mono font-bold ${r.ok ? 'text-brand-400' : 'text-amber-400'}`}>{(r.scheduledMins / 60).toFixed(1)}h/{(r.neededMins / 60).toFixed(1)}h</span>
                   </div>
                 ))}
               </div>
@@ -234,13 +323,13 @@ export default function ScheduleGenerator() {
       {loading ? <div className="flex justify-center py-12"><Spinner size="lg"/></div>
       : entries.length > 0 && (
         <div className="card overflow-hidden p-0">
-          <div className="px-5 py-3 border-b border-black/8 dark:border-white/8">
+          <div className="px-5 py-3 border-b border-black/8 dark:border-brand-500/20">
             <div className="section-title">{entries.length} Scheduled Sessions</div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-black/8 dark:border-white/8">
+                <tr className="border-b border-black/8 dark:border-brand-500/20">
                   {['Day','Time','Activity','Group','Teacher','Classroom'].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-bold text-surface-900/35 dark:text-white/35 uppercase tracking-wider">{h}</th>
                   ))}
@@ -248,7 +337,7 @@ export default function ScheduleGenerator() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {entries.map(e => {
-                  const a = activities.find(x => x.id === e.activityId);
+                  const a = activities.find(x => x.id === e.activityId) || (e.activityId.startsWith('main-') ? { name: 'Main Session', color: '#10b981' } : null);
                   const t = e.teacher; const g = e.group; const r = e.classroom;
                   return (
                     <tr key={e.id} className="hover:bg-black/3 dark:bg-white/3 transition-colors">

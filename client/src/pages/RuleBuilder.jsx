@@ -47,49 +47,49 @@ function BlockValueEditor({ blk, onChange, teachers, groups, activities, classro
   const def = allDefs.find(d => d.kind === blk.blockKind);
   if (!def?.needsValue) return null;
   const val = blk.value ? JSON.parse(blk.value) : {};
-  const iS = { background:'rgba(0,0,0,0.35)', border:'1px solid rgba(255,255,255,0.15)', borderRadius:7, padding:'3px 8px', color:'#fff', fontSize:10, width:'100%', outline:'none', marginTop:5 };
+  const iS = { fontSize: 10, marginTop: 5 };
 
   if (def.needsValue === 'teacher') return (
-    <select value={val.teacherId||''} onChange={e => { const t=teachers.find(x=>x.id===e.target.value); onChange(JSON.stringify({teacherId:e.target.value,label:t?.name||''})); }} style={iS}>
+    <select value={val.teacherId||''} onChange={e => { const t=teachers.find(x=>x.id===e.target.value); onChange(JSON.stringify({teacherId:e.target.value,label:t?.name||''})); }} className="select" style={iS}>
       <option value="">Select teacher...</option>
       {teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
     </select>
   );
   if (def.needsValue === 'group') return (
-    <select value={val.groupId||''} onChange={e => { const g=groups.find(x=>x.id===e.target.value); onChange(JSON.stringify({groupId:e.target.value,label:g?.name||''})); }} style={iS}>
+    <select value={val.groupId||''} onChange={e => { const g=groups.find(x=>x.id===e.target.value); onChange(JSON.stringify({groupId:e.target.value,label:g?.name||''})); }} className="select" style={iS}>
       <option value="">Select group...</option>
       {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
     </select>
   );
   if (def.needsValue === 'activity') return (
-    <select value={val.activityId||''} onChange={e => { const a=activities.find(x=>x.id===e.target.value); onChange(JSON.stringify({activityId:e.target.value,label:a?.name||''})); }} style={iS}>
+    <select value={val.activityId||''} onChange={e => { const a=activities.find(x=>x.id===e.target.value); onChange(JSON.stringify({activityId:e.target.value,label:a?.name||''})); }} className="select" style={iS}>
       <option value="">Select activity...</option>
       {activities.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
     </select>
   );
   if (def.needsValue === 'classroom') return (
-    <select value={val.classroomId||''} onChange={e => { const r=classrooms.find(x=>x.id===e.target.value); onChange(JSON.stringify({classroomId:e.target.value,label:r?.name||''})); }} style={iS}>
+    <select value={val.classroomId||''} onChange={e => { const r=classrooms.find(x=>x.id===e.target.value); onChange(JSON.stringify({classroomId:e.target.value,label:r?.name||''})); }} className="select" style={iS}>
       <option value="">Select classroom...</option>
       {classrooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
     </select>
   );
   if (def.needsValue === 'day') return (
-    <select value={val.dayOfWeek??''} onChange={e => onChange(JSON.stringify({dayOfWeek:+e.target.value,label:ALL_DAYS[+e.target.value]}))} style={iS}>
+    <select value={val.dayOfWeek??''} onChange={e => onChange(JSON.stringify({dayOfWeek:+e.target.value,label:ALL_DAYS[+e.target.value]}))} className="select" style={iS}>
       <option value="">Select day...</option>
       {ALL_DAYS.map((d,i) => <option key={i} value={i}>{d}</option>)}
     </select>
   );
   if (def.needsValue === 'limit') return (
-    <input type="number" min={1} max={12} placeholder="Max per day" value={val.maxPerDay||''} onChange={e => onChange(JSON.stringify({maxPerDay:+e.target.value}))} style={iS} />
+    <input type="number" min={1} max={12} placeholder="Max per day" value={val.maxPerDay||''} onChange={e => onChange(JSON.stringify({maxPerDay:+e.target.value}))} className="input" style={iS} />
   );
   if (def.needsValue === 'count') return (
-    <input type="number" min={1} max={20} placeholder="Session count" value={val.count||''} onChange={e => onChange(JSON.stringify({count:+e.target.value}))} style={iS} />
+    <input type="number" min={1} max={20} placeholder="Session count" value={val.count||''} onChange={e => onChange(JSON.stringify({count:+e.target.value}))} className="input" style={iS} />
   );
   if (def.needsValue === 'timerange') return (
     <div style={{display:'flex',gap:4,marginTop:5}}>
-      <input type="time" value={val.start||''} onChange={e => onChange(JSON.stringify({...val,start:e.target.value}))} style={{...iS,flex:1}} />
+      <input type="time" value={val.start||''} onChange={e => onChange(JSON.stringify({...val,start:e.target.value}))} className="input" style={{...iS,flex:1}} />
       <span style={{color:'rgba(255,255,255,0.3)',fontSize:10,alignSelf:'center'}}>–</span>
-      <input type="time" value={val.end||''} onChange={e => onChange(JSON.stringify({...val,end:e.target.value}))} style={{...iS,flex:1}} />
+      <input type="time" value={val.end||''} onChange={e => onChange(JSON.stringify({...val,end:e.target.value}))} className="input" style={{...iS,flex:1}} />
     </div>
   );
   return null;
@@ -429,7 +429,7 @@ export default function RuleBuilder() {
   };
 
   return (
-    <div style={{ padding: 28 }} className="animate-slide-up">
+    <div className="animate-slide-up px-4 py-5 md:px-7 md:py-7">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h1 className="page-title flex items-center gap-2">
@@ -457,12 +457,12 @@ export default function RuleBuilder() {
       ) : (
         <div className="space-y-3">
           {rules.map(rule => (
-            <div key={rule.id} className={`card transition-all duration-200 hover:border-black/20 dark:border-white/20 ${!rule.enabled ? 'opacity-50' : ''}`}>
+            <div key={rule.id} className={`card transition-all duration-200 hover:border-black/20 dark:border-brand-500/35 ${!rule.enabled ? 'opacity-50' : ''}`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${rule.ruleType === 'hard' ? 'bg-red-500/15 text-red-400 border-red-500/25' : 'bg-blue-500/15 text-blue-400 border-blue-500/25'}`}>
-                      {rule.ruleType === 'hard' ? '🔴 Hard' : '🔵 Soft'}
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${rule.ruleType === 'hard' ? 'bg-red-500/15 text-red-400 border-red-500/25' : 'bg-brand-500/15 text-brand-400 border-brand-500/25'}`}>
+                      {rule.ruleType === 'hard' ? '🔴 Hard' : '🟡 Soft'}
                     </span>
                     <span className="font-display font-bold text-surface-900 dark:text-white text-sm">{rule.name}</span>
                     <span className="text-xs text-surface-900/25 dark:text-white/25">Priority {rule.priority}</span>
@@ -479,7 +479,7 @@ export default function RuleBuilder() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button onClick={() => toggle(rule.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${rule.enabled ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-surface-900/30 dark:text-white/30 bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10'}`}>
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${rule.enabled ? 'text-brand-400 bg-brand-500/10 border-brand-500/20' : 'text-surface-900/30 dark:text-white/30 bg-black/5 dark:bg-white/5 border-black/10 dark:border-brand-500/25'}`}>
                     {rule.enabled ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
                     {rule.enabled ? 'On' : 'Off'}
                   </button>

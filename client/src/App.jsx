@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore.js';
 import Layout from './components/layout/Layout.jsx';
@@ -13,6 +14,8 @@ import RuleBuilder from './pages/RuleBuilder.jsx';
 import ScheduleGenerator from './pages/ScheduleGenerator.jsx';
 import Conflicts from './pages/Conflicts.jsx';
 import Settings from './pages/Settings.jsx';
+import Courses from './pages/Courses.jsx';
+import Reports from './pages/Reports.jsx';
 
 function ProtectedRoute({ children }) {
   const token = useAuthStore(s => s.token);
@@ -20,6 +23,12 @@ function ProtectedRoute({ children }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    const scale = localStorage.getItem('uiScale') || '16px';
+    document.documentElement.style.fontSize = scale;
+    document.documentElement.classList.add('dark');
+  }, []);
+
   return (
     <BrowserRouter>
       <Routes>
@@ -36,6 +45,8 @@ export default function App() {
           <Route path="rules" element={<RuleBuilder />} />
           <Route path="schedule" element={<ScheduleGenerator />} />
           <Route path="conflicts" element={<Conflicts />} />
+          <Route path="courses" element={<Courses />} />
+          <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
         </Route>
       </Routes>

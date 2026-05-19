@@ -19,21 +19,30 @@ const UserSchema = new Schema({
   role:  { type: String, default: 'admin' },
 }, { timestamps: true });
 
+const CourseSchema = new Schema({
+  _id: { type: String, default: () => newId() },
+  name: String, color: { type: String, default: '#ec4899' },
+  description: String,
+}, { timestamps: true });
+
 const TeacherSchema = new Schema({
   _id: { type: String, default: () => newId() },
-  name:  String, email: { type: String, unique: true },
+  name:  String, email: { type: String, unique: true, sparse: true, default: null },
   phone: String,
+  color: { type: String, default: '#10b981' },
   maxHoursPerDay: { type: Number, default: 6 },
   maxHoursPerWeek:{ type: Number, default: 24 },
   activityIds:    [String],
   availableDays:  { type: [Number], default: [2,3,4,5,6] },
+  courseId:       { type: String, default: null },
 }, { timestamps: true });
 
 const ActivitySchema = new Schema({
   _id: { type: String, default: () => newId() },
-  name: String, color: { type: String, default: '#6366f1' },
+  name: String,  color: { type: String, default: '#6366f1' },
   durationMinutes: { type: Number, default: 60 },
   description: String,
+  courseId: { type: String, default: null },
 }, { timestamps: true });
 
 const GroupSchema = new Schema({
@@ -47,6 +56,9 @@ const GroupSchema = new Schema({
   weeklyRequirements: [{
     activityId: String, sessionsPerWeek: { type: Number, default: 1 }
   }],
+  mainTeacherId: { type: String, default: null },
+  mainSessionHours: { type: Number, default: 0 },
+  courseId: { type: String, default: null },
 }, { timestamps: true });
 
 const ClassroomSchema = new Schema({
@@ -69,6 +81,16 @@ const ScheduleEntrySchema = new Schema({
   timetableId: String, status: { type: String, default: 'scheduled' },
 }, { timestamps: true });
 
+const SettingsSchema = new Schema({
+  _id: { type: String, default: 'singleton' },
+  smtpHost:    { type: String, default: '' },
+  smtpPort:    { type: Number, default: 587 },
+  smtpUser:    { type: String, default: '' },
+  smtpPass:    { type: String, default: '' },
+  senderEmail: { type: String, default: '' },
+  senderName:  { type: String, default: 'SchoolSync' },
+}, { timestamps: true });
+
 const RuleSchema = new Schema({
   _id: { type: String, default: () => newId() },
   name: String, description: String,
@@ -87,12 +109,13 @@ const RuleSchema = new Schema({
 }, { timestamps: true });
 
 // ── Models ─────────────────────────────────────────────────────────────────
-let UserM, TeacherM, ActivityM, GroupM, ClassroomM, TimetableM, EntryM, RuleM;
+let UserM, TeacherM, ActivityM, GroupM, ClassroomM, TimetableM, EntryM, RuleM, CourseM, SettingsM;
 
 // ── In-memory cache (keeps routes synchronous) ────────────────────────────
 let _cache = {
   users: [], teachers: [], activities: [], groups: [],
-  classrooms: [], timetables: [], entries: [], rules: [],
+  classrooms: [], timetables: [], entries: [], rules: [], courses: [],
+  settings: { id: 'singleton', smtpHost: '', smtpPort: 587, smtpUser: '', smtpPass: '', senderEmail: '', senderName: 'SchoolSync' },
 };
 
 // ── ID generator ───────────────────────────────────────────────────────────
@@ -115,6 +138,8 @@ export async function initDb() {
   TimetableM = model('Timetable',TimetableSchema);
   EntryM     = model('ScheduleEntry', ScheduleEntrySchema);
   RuleM      = model('Rule',     RuleSchema);
+  CourseM    = model('Course',   CourseSchema);
+  SettingsM  = model('Settings', SettingsSchema);
 
   // Load everything into cache
   _cache.users      = (await UserM.find().lean()).map(mongoToPlain);
@@ -125,6 +150,23 @@ export async function initDb() {
   _cache.timetables = (await TimetableM.find().lean()).map(mongoToPlain);
   _cache.entries    = (await EntryM.find().lean()).map(mongoToPlain);
   _cache.rules      = (await RuleM.find().lean()).map(mongoToPlain);
+  _cache.courses    = (await CourseM.find().lean()).map(mongoToPlain);
+
+  // Load settings (singleton)
+  const savedSettings = await SettingsM.findById('singleton').lean();
+  if (savedSettings) {
+    _cache.settings = mongoToPlain(savedSettings);
+  } else {
+    // Seed default settings
+    await SettingsM.create({ _id: 'singleton', smtpHost: '', smtpPort: 587, smtpUser: '', smtpPass: '', senderEmail: '', senderName: 'SchoolSync' });
+  }
+
+  if (_cache.courses.length === 0) {
+    const c1 = { id: newId(), name: 'English', color: '#3b82f6', createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+    const c2 = { id: newId(), name: 'Français', color: '#ef4444', createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+    _cache.courses.push(c1, c2);
+    persist(CourseM, c1); persist(CourseM, c2);
+  }
 
   console.log(`📦 Cache loaded — ${_cache.timetables.length} timetables, ${_cache.entries.length} entries`);
 }
@@ -159,6 +201,45 @@ function toMongo(plain) {
 // ── db API ─────────────────────────────────────────────────────────────────
 export const db = {
 
+  // ── SETTINGS ─────────────────────────────────────────────────────────────
+  settings: {
+    get: () => ({ ..._cache.settings }),
+    update: (data) => {
+      _cache.settings = { ..._cache.settings, ...data, id: 'singleton' };
+      SettingsM.findByIdAndUpdate('singleton', toMongo(_cache.settings), { upsert: true })
+        .catch(e => console.error('[settings persist error]', e.message));
+      return { ..._cache.settings };
+    },
+  },
+
+
+  // ── COURSES ───────────────────────────────────────────────────────────────
+  course: {
+    findMany: () => [..._cache.courses],
+    findUnique: ({ where }) => _cache.courses.find(c => c.id === where.id) || null,
+    create: ({ data }) => {
+      const c = { name:'', color:'#ec4899', description:null, ...data, id:data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+      _cache.courses.push(c);
+      persist(CourseM, c);
+      return c;
+    },
+    update: ({ where, data }) => {
+      const idx = _cache.courses.findIndex(c => c.id === where.id);
+      if (idx < 0) return null;
+      _cache.courses[idx] = { ..._cache.courses[idx], ...data, updatedAt: new Date().toISOString() };
+      persist(CourseM, _cache.courses[idx]);
+      return _cache.courses[idx];
+    },
+    delete: ({ where }) => {
+      _cache.courses = _cache.courses.filter(c => c.id !== where.id);
+      persistDelete(CourseM, where.id);
+      for (const t of _cache.teachers) if (t.courseId === where.id) { t.courseId = null; persist(TeacherM, t); }
+      for (const a of _cache.activities) if (a.courseId === where.id) { a.courseId = null; persist(ActivityM, a); }
+      for (const g of _cache.groups) if (g.courseId === where.id) { g.courseId = null; persist(GroupM, g); }
+      return { success: true };
+    },
+  },
+
   // ── USERS ────────────────────────────────────────────────────────────────
   user: {
     findUnique: ({ where }) => {
@@ -183,7 +264,9 @@ export const db = {
       return t ? hydrateTeacher(t, include) : null;
     },
     create: ({ data, include }) => {
-      const t = { name:'', email:'', phone:null, maxHoursPerDay:6, maxHoursPerWeek:24, activityIds:[], availableDays:[2,3,4,5,6], ...data, id: data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+      const t = { name:'', email: null, phone:null, color:'#10b981', maxHoursPerDay:6, maxHoursPerWeek:24, activityIds:[], availableDays:[2,3,4,5,6], courseId:null, ...data, id: data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+      // Normalize empty email to null to avoid unique index conflicts
+      if (!t.email) t.email = null;
       _cache.teachers.push(t);
       persist(TeacherM, t);
       return hydrateTeacher(t, include);
@@ -192,6 +275,8 @@ export const db = {
       const idx = _cache.teachers.findIndex(t => t.id === where.id);
       if (idx < 0) return null;
       _cache.teachers[idx] = { ..._cache.teachers[idx], ...data, updatedAt: new Date().toISOString() };
+      // Normalize empty email to null
+      if (!_cache.teachers[idx].email) _cache.teachers[idx].email = null;
       persist(TeacherM, _cache.teachers[idx]);
       return hydrateTeacher(_cache.teachers[idx], include);
     },
@@ -278,7 +363,7 @@ export const db = {
       return a ? hydrateActivity(a, include) : null;
     },
     create: ({ data, include }) => {
-      const a = { name:'', color:'#6366f1', durationMinutes:60, description:null, ...data, id:data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+      const a = { name:'', color:'#6366f1', durationMinutes:60, description:null, courseId:null, ...data, id:data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
       _cache.activities.push(a);
       persist(ActivityM, a);
       return hydrateActivity(a, include);
@@ -310,6 +395,7 @@ export const db = {
       const g = {
         name:'', level:'', studentCount:30, allowedDays:[2,3,4,5,6],
         allowedStart:'08:00', allowedEnd:'17:00', weeklyHoursLimit:40,
+        mainTeacherId: null, mainSessionHours: 0, courseId: null,
         ...data,
         weeklyRequirements: reqs.map(r => ({ id:newId(), activityId:r.activityId, sessionsPerWeek:r.sessionsPerWeek })),
         id: data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()
@@ -578,6 +664,7 @@ export const db = {
 function hydrateTeacher(t, include) {
   if (!include) return t;
   const out = { ...t };
+  if (t.courseId) out.course = _cache.courses.find(c => c.id === t.courseId) || null;
   if (include.activities) {
     out.activities = (t.activityIds||[]).map(aid => {
       const a = _cache.activities.find(x => x.id === aid);
@@ -596,6 +683,7 @@ function hydrateTeacher(t, include) {
 function hydrateActivity(a, include) {
   if (!include) return a;
   const out = { ...a };
+  if (a.courseId) out.course = _cache.courses.find(c => c.id === a.courseId) || null;
   if (include.teachers) {
     out.teachers = _cache.teachers
       .filter(t => (t.activityIds||[]).includes(a.id))
@@ -607,6 +695,7 @@ function hydrateActivity(a, include) {
 function hydrateGroup(g, include) {
   if (!include) return g;
   const out = { ...g };
+  if (g.courseId) out.course = _cache.courses.find(c => c.id === g.courseId) || null;
   if (include.weeklyRequirements) {
     out.weeklyRequirements = (g.weeklyRequirements||[]).map(r => ({
       ...r,
@@ -617,6 +706,9 @@ function hydrateGroup(g, include) {
     out.scheduleEntries = _cache.entries
       .filter(e => e.groupId === g.id)
       .map(e => hydrateEntry(e, { teacher:true, activity:true, classroom:true }));
+  }
+  if (g.mainTeacherId) {
+    out.mainTeacher = _cache.teachers.find(t => t.id === g.mainTeacherId) || null;
   }
   return out;
 }

@@ -12,17 +12,26 @@ import { scheduleRouter } from './routes/schedule.js';
 import { timetablesRouter } from './routes/timetables.js';
 import { rulesRouter } from './routes/rules.js';
 import { dashboardRouter } from './routes/dashboard.js';
+import { coursesRouter } from './routes/courses.js';
+import { settingsRouter } from './routes/settings.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { seedIfEmpty } from './seed.js';
 
 dotenv.config();
+
+// ── Startup security guard ────────────────────────────────────────────────────
+const INSECURE_SECRETS = ['your-super-secret-jwt-key-change-in-production', 'secret', 'changeme', ''];
+if (!process.env.JWT_SECRET || INSECURE_SECRETS.includes(process.env.JWT_SECRET)) {
+  console.error('❌ FATAL: JWT_SECRET is missing or set to an insecure default. Set a strong secret in .env');
+  process.exit(1);
+}
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
 app.use(morgan('dev'));
-app.use(express.json());
+app.use(express.json({ limit: '1mb' })); // limit payload size
 
 app.use('/api/auth', authRouter);
 app.use('/api/teachers', teachersRouter);
@@ -33,6 +42,8 @@ app.use('/api/schedule', scheduleRouter);
 app.use('/api/timetables', timetablesRouter);
 app.use('/api/rules', rulesRouter);
 app.use('/api/dashboard', dashboardRouter);
+app.use('/api/courses', coursesRouter);
+app.use('/api/settings', settingsRouter);
 
 app.use(errorHandler);
 

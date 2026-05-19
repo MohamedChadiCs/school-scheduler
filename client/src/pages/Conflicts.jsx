@@ -42,7 +42,7 @@ export default function Conflicts() {
   })).filter(g => g.items.length > 0);
 
   return (
-    <div style={{ padding: 28 }} className="space-y-6 animate-slide-up">
+    <div className="space-y-6 animate-slide-up px-4 py-5 md:px-7 md:py-7">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="page-title flex items-center gap-2">
@@ -82,9 +82,9 @@ export default function Conflicts() {
       ) : !scanned ? (
         <div className="card p-12 text-center text-surface-900/25 dark:text-white/25 text-sm">Select a timetable above to scan for conflicts</div>
       ) : conflicts.length === 0 ? (
-        <div className="card p-12 text-center border-emerald-500/20 bg-emerald-500/5">
-          <CheckCircle size={40} className="mx-auto text-emerald-400 mb-3 opacity-80" />
-          <div className="text-base font-display font-bold text-emerald-400 mb-1">No Conflicts!</div>
+        <div className="card p-12 text-center border-brand-500/20 bg-brand-500/5">
+          <CheckCircle size={40} className="mx-auto text-brand-400 mb-3 opacity-80" />
+          <div className="text-base font-display font-bold text-brand-400 mb-1">No Conflicts!</div>
           <div className="text-xs text-surface-900/35 dark:text-white/35">All scheduling constraints satisfied for this timetable.</div>
         </div>
       ) : (

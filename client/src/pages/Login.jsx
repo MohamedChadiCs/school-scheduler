@@ -4,8 +4,8 @@ import { useAuthStore } from '../store/authStore.js';
 import { School, Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
-  const [email, setEmail] = useState('admin@school.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const { login, loading, error } = useAuthStore();
   const navigate = useNavigate();
@@ -27,7 +27,7 @@ export default function Login() {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-600 mb-4 shadow-lg shadow-brand-600/30">
             <School size={26} className="text-surface-900 dark:text-white" />
           </div>
-          <h1 className="font-display font-bold text-3xl text-surface-900 dark:text-white">SchoolSync</h1>
+          <h1 className="font-display font-bold text-xl md:text-2xl text-surface-900 dark:text-white truncate">SchoolSync</h1>
           <p className="text-surface-900/40 dark:text-white/40 mt-1.5 text-sm">Admin Panel — Sign in to continue</p>
         </div>
 
@@ -82,9 +82,6 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="mt-5 pt-5 border-t border-black/8 dark:border-white/8 text-center">
-            <p className="text-surface-900/30 dark:text-white/30 text-xs">Demo credentials pre-filled above</p>
-          </div>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Trash2, Copy, FolderOpen, Edit2, Calendar, Clock, Users, BookOpen, Check, X, Printer, FileDown } from 'lucide-react';
+import { Plus, Trash2, Copy, FolderOpen, Edit2, Calendar, Clock, Users, BookOpen, Check, X, Printer, FileDown, Mail, Send, AlertCircle, CheckCircle2 } from 'lucide-react';
 import Spinner from '../components/ui/Spinner.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import api from '../utils/api.js';
@@ -20,7 +20,12 @@ export default function SavedTimetables() {
   const [viewEntries, setViewEntries] = useState([]);
   const [viewMeta, setViewMeta] = useState({ teachers: [], activities: [], groups: [], classrooms: [] });
   const [viewLoading, setViewLoading] = useState(false);
+  const [printingId, setPrintingId] = useState(null);
   const [conflicts, setConflicts] = useState([]);
+  const [emailTT, setEmailTT] = useState(null);      // timetable being emailed
+  const [emailMsg, setEmailMsg] = useState('');       // custom message
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailResult, setEmailResult] = useState(null); // { sent, skipped }
 
   const load = async () => {
     setLoading(true);
@@ -91,17 +96,17 @@ export default function SavedTimetables() {
     } finally { setViewLoading(false); }
   };
 
-  const buildPrintHTML = useCallback(() => {
-    const { teachers, activities, groups, classrooms } = viewMeta;
-    const usedDays  = [...new Set(viewEntries.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
+  const buildPrintHTML = (tt, entries, meta, confs = []) => {
+    const { teachers, activities, groups, classrooms } = meta;
+    const usedDays  = [...new Set(entries.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
     const days      = usedDays.length > 0 ? usedDays : [2,3,4,5,6];
-    const usedTimes = [...new Set(viewEntries.map(e => e.startTime))].sort();
+    const usedTimes = [...new Set(entries.map(e => e.startTime))].sort();
     const times     = usedTimes.length > 0 ? usedTimes : [];
 
     const dayHeaders = days.map(d => `<th>${ALL_DAYS[d]}</th>`).join('');
     const rows = times.map(t => {
       const cells = days.map(d => {
-        const evs = viewEntries.filter(e => e.dayOfWeek === d && e.startTime === t);
+        const evs = entries.filter(e => e.dayOfWeek === d && e.startTime === t);
         const cards = evs.map(e => {
           const act  = activities.find(x => x.id === e.activityId);
           const tch  = teachers.find(x => x.id === e.teacherId);
@@ -122,7 +127,7 @@ export default function SavedTimetables() {
     return `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="UTF-8">
-<title>${viewTT?.name || 'Timetable'}</title>
+<title>${tt?.name || 'Timetable'}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -138,17 +143,16 @@ export default function SavedTimetables() {
   .sub { font-size: 7pt; color: #555; }
 </style>
 </head><body>
-<h1>&#128197; ${viewTT?.name || 'Timetable'}</h1>
-<div class="meta">Printed ${dateStr} &bull; ${viewEntries.length} sessions${conflicts.length > 0 ? ` &bull; &#9888; ${conflicts.length} issue(s)` : ''}</div>
+<h1>&#128197; ${tt?.name || 'Timetable'}</h1>
+<div class="meta">Printed ${dateStr} &bull; ${entries.length} sessions${confs.length > 0 ? ` &bull; &#9888; ${confs.length} issue(s)` : ''}</div>
 <table>
   <thead><tr><th style="width:44pt">Time</th>${dayHeaders}</tr></thead>
   <tbody>${rows}</tbody>
 </table>
 </body></html>`;
-  }, [viewTT, viewEntries, viewMeta, conflicts]);
+  };
 
-  const handlePrint = () => {
-    const html = buildPrintHTML();
+  const handlePrint = (html) => {
     const win  = window.open('', '_blank', 'width=900,height=650');
     if (!win) { alert('Please allow pop-ups for printing.'); return; }
     win.document.open();
@@ -158,11 +162,10 @@ export default function SavedTimetables() {
     win.focus();
   };
 
-  const handleSavePDF = () => {
+  const handleSavePDF = (html, ttName) => {
     const dateStr  = new Date().toISOString().slice(0,10);
-    const safeName = (viewTT?.name||'schedule').replace(/[^a-z0-9]/gi,'_');
+    const safeName = (ttName||'schedule').replace(/[^a-z0-9]/gi,'_');
     const filename = `schedule_${safeName}_${dateStr}.pdf`;
-    const html = buildPrintHTML();
     const pdfHtml = html.replace(
       '</body>',
       `<script>
@@ -178,6 +181,25 @@ export default function SavedTimetables() {
     win.focus();
   };
 
+  const quickPrint = async (tt, asPdf = false) => {
+    setPrintingId(tt.id);
+    try {
+      const [detail, teachersRes, actsRes, groupsRes, roomsRes, conflictsRes] = await Promise.all([
+        api.get(`/timetables/${tt.id}`),
+        api.get('/teachers'),
+        api.get('/activities'),
+        api.get('/groups'),
+        api.get('/classrooms'),
+        api.get(`/schedule/conflicts?timetableId=${tt.id}`),
+      ]);
+      const meta = { teachers: teachersRes.data, activities: actsRes.data, groups: groupsRes.data, classrooms: roomsRes.data };
+      const html = buildPrintHTML(tt, detail.data.entries || [], meta, conflictsRes.data || []);
+      if (asPdf) handleSavePDF(html, tt.name);
+      else handlePrint(html);
+    } catch { showToast('Failed to prepare document', 'error'); }
+    finally { setPrintingId(null); }
+  };
+
   const startEdit = (tt) => {
     setEditingId(tt.id);
     setFormName(tt.name);
@@ -187,13 +209,42 @@ export default function SavedTimetables() {
 
   const cancelForm = () => { setCreating(false); setEditingId(null); setFormName(''); setFormDesc(''); };
 
+  const sendEmails = async () => {
+    if (!emailTT) return;
+    setEmailSending(true);
+    setEmailResult(null);
+    try {
+      const { data } = await api.post(`/timetables/${emailTT.id}/email-teachers`, {
+        customMessage: emailMsg,
+      });
+      setEmailResult(data);
+    } catch (err) {
+      const msg = err.response?.data?.error || err.message;
+      setEmailResult({ error: msg, sent: [], skipped: [] });
+    } finally {
+      setEmailSending(false);
+    }
+  };
+
+  const openEmailModal = (tt) => {
+    setEmailTT(tt);
+    setEmailMsg('');
+    setEmailResult(null);
+  };
+
+  const closeEmailModal = () => {
+    setEmailTT(null);
+    setEmailMsg('');
+    setEmailResult(null);
+  };
+
   const { teachers, activities, groups, classrooms } = viewMeta;
   const usedDays = [...new Set(viewEntries.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
   const viewDays = usedDays.length > 0 ? usedDays : [2,3,4,5,6];
   const usedTimes = [...new Set(viewEntries.map(e => e.startTime))].sort();
 
   return (
-    <div className="space-y-6 animate-slide-up" style={{ padding: 28 }}>
+    <div className="space-y-6 animate-slide-up px-4 py-5 md:px-7 md:py-7">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -257,11 +308,20 @@ export default function SavedTimetables() {
                   </>
                 )}
               </div>
-              {/* Actions */}
-              <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="flex items-center gap-1 flex-shrink-0">
                 <button onClick={() => openView(tt)} className="btn-secondary text-xs px-2.5 py-1.5" title="View / Open">
                   <FolderOpen size={12} /> View
                 </button>
+                <button onClick={() => quickPrint(tt, false)} disabled={printingId === tt.id} className="btn-secondary text-xs px-2.5 py-1.5" title="Print">
+                  {printingId === tt.id ? <Spinner size="xs" /> : <Printer size={12} />}
+                </button>
+                <button onClick={() => quickPrint(tt, true)} disabled={printingId === tt.id} className="btn-secondary text-xs px-2.5 py-1.5" title="Save PDF">
+                  {printingId === tt.id ? <Spinner size="xs" /> : <FileDown size={12} />}
+                </button>
+                <button onClick={() => openEmailModal(tt)} className="btn-secondary text-xs px-2.5 py-1.5 text-brand-400 border-brand-500/20 hover:bg-brand-500/10" title="Email Teachers">
+                  <Mail size={12} /> Email
+                </button>
+                <div className="w-px h-4 bg-white/10 mx-1"></div>
                 <button onClick={() => startEdit(tt)} className="btn-secondary text-xs px-2.5 py-1.5" title="Edit name">
                   <Edit2 size={12} />
                 </button>
@@ -286,10 +346,16 @@ export default function SavedTimetables() {
               {viewTT.description && <p className="text-surface-900/35 dark:text-white/35 text-xs">{viewTT.description}</p>}
             </div>
             <div className="flex gap-2">
-              <button onClick={handlePrint} className="btn-secondary text-xs px-3 py-1.5">
+              <button onClick={() => {
+                const html = buildPrintHTML(viewTT, viewEntries, viewMeta, conflicts);
+                handlePrint(html);
+              }} className="btn-secondary text-xs px-3 py-1.5">
                 <Printer size={12} /> Print
               </button>
-              <button onClick={handleSavePDF} className="btn-secondary text-xs px-3 py-1.5">
+              <button onClick={() => {
+                const html = buildPrintHTML(viewTT, viewEntries, viewMeta, conflicts);
+                handleSavePDF(html, viewTT.name);
+              }} className="btn-secondary text-xs px-3 py-1.5">
                 <FileDown size={12} /> Save PDF
               </button>
               <button onClick={() => setViewTT(null)} className="btn-secondary text-xs px-2.5 py-1.5">
@@ -373,7 +439,7 @@ export default function SavedTimetables() {
 
           {/* Stats row */}
           {!viewLoading && (
-            <div className="flex gap-4 mt-4 pt-4 border-t border-black/5 dark:border-white/5">
+            <div className="flex gap-4 mt-4 pt-4 border-t border-black/5 dark:border-brand-500/15">
               <span className="text-surface-900/30 dark:text-white/30 text-xs flex items-center gap-1"><BookOpen size={10} /> {viewEntries.length} sessions</span>
               <span className="text-surface-900/30 dark:text-white/30 text-xs flex items-center gap-1"><Users size={10} /> {[...new Set(viewEntries.map(e=>e.groupId))].length} groups</span>
               <span className="text-surface-900/30 dark:text-white/30 text-xs flex items-center gap-1"><Users size={10} /> {[...new Set(viewEntries.map(e=>e.teacherId))].length} teachers</span>
@@ -393,6 +459,99 @@ export default function SavedTimetables() {
           <button onClick={() => setConfirmDel(null)} className="btn-secondary">Cancel</button>
           <button onClick={() => deleteTT(confirmDel.id)} className="btn-danger">🗑 Delete Permanently</button>
         </div>
+      </Modal>
+
+      {/* Email Teachers Modal */}
+      <Modal open={!!emailTT} onClose={closeEmailModal} title={`✉️ Email Teachers — ${emailTT?.name || ''}`} size="lg">
+        {!emailResult ? (
+          <div className="space-y-4">
+            <p className="text-white/50 text-sm">
+              Each teacher with a valid email address will receive a personalized PDF of their own sessions plus the full timetable PDF attached.
+            </p>
+            <div>
+              <label className="label">Custom Message (shown in email body)</label>
+              <textarea
+                className="input resize-none"
+                rows={5}
+                placeholder="e.g. Dear Teacher, please find your schedule for the upcoming semester attached. Please contact us if you have any questions."
+                value={emailMsg}
+                onChange={e => setEmailMsg(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={closeEmailModal} className="btn-secondary">Cancel</button>
+              <button
+                onClick={sendEmails}
+                disabled={emailSending}
+                className="btn-primary"
+              >
+                {emailSending ? <><Spinner size="sm" /> Generating PDFs & Sending…</> : <><Send size={14} /> Send to All Teachers</>}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Error */}
+            {emailResult.error && (
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/25">
+                <AlertCircle size={16} className="text-red-400 mt-0.5 flex-shrink-0" />
+                <div>
+                  <div className="text-red-400 font-semibold text-sm mb-0.5">Failed to send</div>
+                  <div className="text-red-300/70 text-xs">{emailResult.error}</div>
+                </div>
+              </div>
+            )}
+
+            {/* Sent */}
+            {emailResult.sent?.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <CheckCircle2 size={15} className="text-brand-400" />
+                  <span className="text-brand-400 font-semibold text-sm">Successfully sent ({emailResult.sent.length})</span>
+                </div>
+                <div className="space-y-1">
+                  {emailResult.sent.map((t, i) => (
+                    <div key={i} className="flex items-center gap-2 text-xs text-white/70 px-3 py-1.5 rounded-lg bg-brand-500/8 border border-brand-500/15">
+                      <CheckCircle2 size={11} className="text-brand-400" />
+                      <span className="font-medium text-white/90">{t.name}</span>
+                      <span className="text-white/40">→ {t.email}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Skipped */}
+            {emailResult.skipped?.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <AlertCircle size={15} className="text-amber-400" />
+                  <span className="text-amber-400 font-semibold text-sm">Skipped — inform manually ({emailResult.skipped.length})</span>
+                </div>
+                <div className="space-y-1">
+                  {emailResult.skipped.map((t, i) => (
+                    <div key={i} className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg bg-amber-500/8 border border-amber-500/20">
+                      <AlertCircle size={11} className="text-amber-400" />
+                      <span className="font-medium text-white/90">{t.name}</span>
+                      <span className="text-amber-400/60">— {t.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {emailResult.sent?.length === 0 && emailResult.skipped?.length === 0 && !emailResult.error && (
+              <div className="text-white/40 text-sm text-center py-4">No teachers with sessions found in this timetable.</div>
+            )}
+
+            <div className="flex gap-3 justify-end pt-2">
+              <button onClick={closeEmailModal} className="btn-secondary">Close</button>
+              <button onClick={() => { setEmailResult(null); }} className="btn-primary">
+                <Mail size={14} /> Send Again
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Toast */}

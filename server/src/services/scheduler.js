@@ -17,7 +17,8 @@ function timesOverlap(s1, e1, s2, e2) {
   return timeToMinutes(s1) < timeToMinutes(e2) && timeToMinutes(e1) > timeToMinutes(s2);
 }
 function parseAllowedDays(str) {
-  try { return JSON.parse(str || '[2,3,4,5,6]'); } catch { return [2,3,4,5,6]; }
+  if (Array.isArray(str)) return str.map(Number);
+  try { return JSON.parse(str || '[2,3,4,5,6]').map(Number); } catch { return [2,3,4,5,6]; }
 }
 function parseVal(v) {
   if (!v) return null;
@@ -118,134 +119,179 @@ export function validateSession({ teacherId, activityId, groupId, classroomId, d
 }
 
 // ── Auto-schedule generator ───────────────────────────────────────────────────
-export async function generateSchedule(timetableId) {
-  const groups = prisma.group.findMany({ include: { weeklyRequirements: { include: { activity: true } } } });
-  const teachers = prisma.teacher.findMany({ include: { activities: { include: { activity: true } }, availability: true } });
+export async function generateSchedule(timetableId, options = {}) {
+  const maximizeVariance = !!(options.maximizeVariance);
+  const variateTeacher = !!(options.variateTeacher);
+  const groups    = prisma.group.findMany({ include: { weeklyRequirements: { include: { activity: true } } } });
+  const teachers  = prisma.teacher.findMany({ include: { activities: { include: { activity: true } }, availability: true } });
   const classrooms = prisma.classroom.findMany();
-  const rules = prisma.rule.findMany({ where: { enabled: true }, include: { blocks: true } });
+  const rules     = prisma.rule.findMany({ where: { enabled: true }, include: { blocks: true } });
 
   prisma.scheduleEntry.deleteMany({ where: { timetableId } });
 
-  const schedule = [];
+  // ── Build prior-usage frequency map from all OTHER timetables ────────────
+  // Key: `G${groupId}-${actId}-${dayIdx}` → how many times that activity was
+  // placed for that group on that specific day across ALL other timetables.
+  // This ensures that if Group A had "Math" on Monday in timetable 1,
+  // Monday will be penalised for "Math" for Group A in the next timetable.
+  const priorUsage = {};
+  if (maximizeVariance) {
+    const otherEntries = await prisma.scheduleEntry.findMany({
+      where: { NOT: { timetableId } },
+    });
+    for (const e of otherEntries) {
+      const key = `G${e.groupId}-A${e.activityId}-D${e.dayOfWeek}-T${timeToMinutes(e.startTime)}`;
+      priorUsage[key] = (priorUsage[key] || 0) + 1;
+    }
+  }
+
+  const schedule  = [];
   const conflicts = [];
-  const teacherDayCount = {};
   const hardRules = rules.filter(r => r.ruleType === 'hard');
-  const softRules = rules.filter(r => r.ruleType === 'soft');
 
-  // Track occupied time ranges per resource
-  const occupiedRanges = {}; // key -> [{start, end}]
-  function isRangeOccupied(key, startMin, endMin) {
-    return (occupiedRanges[key] || []).some(r => startMin < r.end && endMin > r.start);
+  // Track occupied time ranges per resource per day
+  const occupiedRanges = {};
+  function isRangeOccupied(key, s, e) {
+    return (occupiedRanges[key] || []).some(r => s < r.end && e > r.start);
   }
-  function markOccupied(key, startMin, endMin) {
+  function markOccupied(key, s, e) {
     if (!occupiedRanges[key]) occupiedRanges[key] = [];
-    occupiedRanges[key].push({ start: startMin, end: endMin });
+    occupiedRanges[key].push({ start: s, end: e });
   }
-
   function isTeacherBlockedOnDay(teacherId, dayIdx) {
     return hardRules.some(r => {
       const bs = r.blocks;
       return bs.some(b => b.blockKind === 'if_teacher' && parseVal(b.value)?.teacherId === teacherId)
-          && bs.some(b => b.blockKind === 'if_day' && parseVal(b.value)?.dayOfWeek === dayIdx)
+          && bs.some(b => b.blockKind === 'if_day'     && parseVal(b.value)?.dayOfWeek === dayIdx)
           && bs.some(b => b.blockKind === 'cannot_schedule');
     });
-  }
-
-  for (const group of groups) {
-    const allowedDays = parseAllowedDays(group.allowedDays);
-    const groupStartMin = timeToMinutes(group.allowedStart || '08:00');
-    const groupEndMin = timeToMinutes(group.allowedEnd || '17:00');
+  }  for (const group of groups) {
+    const allowedDays    = parseAllowedDays(group.allowedDays);
+    const groupStartMin  = timeToMinutes(group.allowedStart || '08:00');
+    const groupEndMin    = timeToMinutes(group.allowedEnd   || '17:00');
     const weeklyLimitMins = (group.weeklyHoursLimit || 40) * 60;
-    let groupWeeklyMins = 0;
+    let groupWeeklyMins  = 0;
 
-    // Build the round-robin chunk queue
-    const subjects = [];
+    // ── Build a flat list of 60-min chunks to place ──────────────────────────
+    const chunks = [];
+
+    // 1. Main session chunks first (forced teacher)
+    if (group.mainTeacherId && group.mainSessionHours > 0) {
+      const mainTeacher = teachers.find(t => t.id === group.mainTeacherId);
+      const mainColor   = mainTeacher?.color || '#10b981';
+      for (let i = 0; i < group.mainSessionHours; i++) {
+        chunks.push({
+          actId: 'main-' + group.id,
+          actName: 'Main Session',
+          actColor: mainColor,
+          durationMins: 60,
+          forcedTeacherId: group.mainTeacherId,
+        });
+      }
+    }
+
+    // 2. Regular activity chunks
     for (const req of group.weeklyRequirements) {
       if (!req.activity) continue;
       const totalMins = req.sessionsPerWeek * (req.activity.durationMinutes || 60);
       if (totalMins <= 0) continue;
-      
-      subjects.push({
-        req,
-        activity: req.activity,
-        totalMinsNeeded: totalMins,
-        minsLeft: totalMins,
-        chunksLeft: Math.ceil(totalMins / 60)
-      });
+      let minsLeft = totalMins;
+      while (minsLeft > 0) {
+        const dur = Math.min(60, minsLeft);
+        chunks.push({
+          actId: req.activity.id,
+          actName: req.activity.name,
+          actColor: req.activity.color,
+          durationMins: dur,
+          forcedTeacherId: null,
+        });
+        minsLeft -= dur;
+      }
     }
 
-    // Sort subjects so ones with more chunks are prioritized
-    subjects.sort((a, b) => b.chunksLeft - a.chunksLeft);
+    // ── Place each chunk ─────────────────────────────────────────────────────
+    const scheduledMinsById = {};
 
-    const queue = [];
-    const activePool = [];
-    let subjectIdx = 0;
+    for (const chunk of chunks) {
+      const { actId, durationMins, forcedTeacherId } = chunk;
+      if (!scheduledMinsById[actId]) scheduledMinsById[actId] = 0;
 
-    while (activePool.length < 2 && subjectIdx < subjects.length) {
-      activePool.push(subjects[subjectIdx++]);
-    }
+      const capableTeachers = forcedTeacherId
+        ? teachers.filter(t => t.id === forcedTeacherId)
+        : teachers.filter(t => t.activities.some(ta => ta.activityId === actId));
 
-    let poolIdx = 0;
-    while (activePool.length > 0) {
-      const current = activePool[poolIdx];
-      const chunkDuration = Math.min(60, current.minsLeft);
-      
-      queue.push({ req: current.req, activity: current.activity, durationMins: chunkDuration });
-      
-      current.minsLeft -= chunkDuration;
-      current.chunksLeft--;
+      if (!capableTeachers.length) continue;
 
-      if (current.chunksLeft <= 0) {
-        if (subjectIdx < subjects.length) {
-          activePool[poolIdx] = subjects[subjectIdx++];
-        } else {
-          activePool.splice(poolIdx, 1);
-          poolIdx--; // Adjust index since we removed an element
+      // Variate Teacher Logic: Try to use teachers other than the group's main teacher
+      // for additional activities, if requested.
+      let teacherPasses = [capableTeachers];
+      if (variateTeacher && group.mainTeacherId && !forcedTeacherId) {
+        const altTeachers = capableTeachers.filter(t => t.id !== group.mainTeacherId);
+        const mainTeachers = capableTeachers.filter(t => t.id === group.mainTeacherId);
+        if (altTeachers.length > 0 && mainTeachers.length > 0) {
+          teacherPasses = [altTeachers, mainTeachers];
         }
       }
-      poolIdx++;
-      if (poolIdx >= activePool.length) poolIdx = 0;
-    }
 
-    // Process the queue
-    const scheduledMinsByAct = {};
-    for (const chunk of queue) {
-      const { req, activity: act, durationMins } = chunk;
-      
-      if (!scheduledMinsByAct[act.id]) scheduledMinsByAct[act.id] = 0;
-
-      const capableTeachers = teachers.filter(t =>
-        t.activities.some(ta => ta.activityId === act.id)
-      );
-
-      if (!capableTeachers.length) continue; // Handled below
-
-      outer:
+      // Build candidate (day, startMins) pairs and optionally sort by prior usage.
+      // The usageKey is per-activity-per-day: if this activity was already placed
+      // on Monday for this group in other timetables, all Monday slots score high
+      // and will be deprioritised — forcing the activity onto a different day.
+      const candidates = [];
       for (const dayIdx of allowedDays) {
-        for (let startMins = groupStartMin; startMins + durationMins <= groupEndMin; startMins += 30) {
+        for (let startMins = groupStartMin; startMins + durationMins <= groupEndMin; startMins += 60) {
+          const usageKey = `G${group.id}-A${actId}-D${dayIdx}-T${startMins}`;
+          candidates.push({ 
+            dayIdx, startMins, 
+            usageCount: priorUsage[usageKey] || 0
+          });
+        }
+      }
+      
+      // Sort candidates:
+      // prioritize variance/usageCount (ascending) if enabled
+      if (maximizeVariance) {
+        // 1. Shuffle candidates randomly (Fisher-Yates)
+        for (let i = candidates.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+        // 2. Sort by usageCount. Since modern JS sorts are stable, 
+        // elements with the same usageCount retain their shuffled random order.
+        candidates.sort((a, b) => a.usageCount - b.usageCount);
+      }
+
+      let placed = false;
+
+      for (const currentTeacherGroup of teacherPasses) {
+        outerLoop:
+        for (const { dayIdx, startMins } of candidates) {
           const endMins = startMins + durationMins;
 
-          if (groupWeeklyMins + durationMins > weeklyLimitMins) break outer;
+          // Weekly limit guard
+          if (groupWeeklyMins + durationMins > weeklyLimitMins) continue;
 
-          // Avoid group overlap
+          // Group slot free?
           const gKey = `G${group.id}-${dayIdx}`;
           if (isRangeOccupied(gKey, startMins, endMins)) continue;
 
           const sTime = minutesToTime(startMins);
           const eTime = minutesToTime(endMins);
 
-          for (const teacher of capableTeachers) {
-            const avail = teacher.availability?.find(a => a.dayOfWeek === dayIdx);
-            if (avail && !avail.available) continue;
+          for (const teacher of currentTeacherGroup) {
+            // Teacher available on this day?
+            const tAvailDays = (teacher.availableDays || [2,3,4,5,6]).map(Number);
+            if (!tAvailDays.includes(dayIdx)) continue;
             if (isTeacherBlockedOnDay(teacher.id, dayIdx)) continue;
 
             const tdKey = `T${teacher.id}-${dayIdx}`;
             if (isRangeOccupied(tdKey, startMins, endMins)) continue;
 
-            const room = classrooms.find(c => {
-              if (c.capacity < group.studentCount) return false;
-              return !isRangeOccupied(`R${c.id}-${dayIdx}`, startMins, endMins);
-            });
+            // Room available?
+            const room = classrooms.find(c =>
+              c.capacity >= group.studentCount &&
+              !isRangeOccupied(`R${c.id}-${dayIdx}`, startMins, endMins)
+            );
             if (!room) continue;
 
             // Book it
@@ -253,47 +299,61 @@ export async function generateSchedule(timetableId) {
             markOccupied(tdKey, startMins, endMins);
             markOccupied(`R${room.id}-${dayIdx}`, startMins, endMins);
             groupWeeklyMins += durationMins;
-            scheduledMinsByAct[act.id] += durationMins;
-            teacherDayCount[tdKey] = (teacherDayCount[tdKey] || 0) + 1;
+            scheduledMinsById[actId] += durationMins;
 
             schedule.push({
-              teacherId: teacher.id, activityId: act.id,
+              teacherId: teacher.id, activityId: actId,
               groupId: group.id, classroomId: room.id,
-              dayOfWeek: dayIdx, slotIndex: TIME_SLOTS.indexOf(sTime) >= 0 ? TIME_SLOTS.indexOf(sTime) : 0,
+              dayOfWeek: dayIdx,
+              slotIndex: TIME_SLOTS.indexOf(sTime) >= 0 ? TIME_SLOTS.indexOf(sTime) : 0,
               startTime: sTime, endTime: eTime,
               timetableId, status: 'scheduled',
             });
-            break outer; // Move to next chunk in queue
+            placed = true;
+            break outerLoop;
           }
         }
+        if (placed) break;
       }
     }
 
-    // Report conflicts for this group
-    for (const sub of subjects) {
-      const act = sub.activity;
-      const capableTeachers = teachers.filter(t => t.activities.some(ta => ta.activityId === act.id));
-      if (!capableTeachers.length) {
-        conflicts.push({ type: 'no_teacher', message: `No teacher for "${act.name}" (${group.name})` });
-        continue;
-      }
-      
-      const scheduledMins = scheduledMinsByAct[act.id] || 0;
-      if (scheduledMins < sub.totalMinsNeeded) {
-        const hrsNeeded = (sub.totalMinsNeeded / 60).toFixed(1);
-        const hrsScheduled = (scheduledMins / 60).toFixed(1);
+    // ── Report unmet requirements ────────────────────────────────────────────
+
+    // Main session
+    if (group.mainTeacherId && group.mainSessionHours > 0) {
+      const mainActId = 'main-' + group.id;
+      const scheduled = scheduledMinsById[mainActId] || 0;
+      const needed    = group.mainSessionHours * 60;
+      if (scheduled < needed) {
         conflicts.push({
           type: 'unmet_requirement',
-          message: `${group.name}: only ${hrsScheduled}h/${hrsNeeded}h of "${act.name}" scheduled`,
-          scheduled: hrsScheduled, needed: hrsNeeded, groupId: group.id, activityId: act.id,
+          message: `${group.name}: only ${(scheduled/60).toFixed(1)}h/${(needed/60).toFixed(1)}h of "Main Session" scheduled`,
         });
       }
     }
+
+    // Regular activities
+    for (const req of group.weeklyRequirements) {
+      if (!req.activity) continue;
+      const neededMins   = req.sessionsPerWeek * (req.activity.durationMinutes || 60);
+      const scheduledMins = scheduledMinsById[req.activity.id] || 0;
+      if (scheduledMins < neededMins) {
+        const capTeachers = teachers.filter(t => t.activities.some(ta => ta.activityId === req.activity.id));
+        if (!capTeachers.length) {
+          conflicts.push({ type: 'no_teacher', message: `No teacher for "${req.activity.name}" (${group.name})` });
+        } else {
+          conflicts.push({
+            type: 'unmet_requirement',
+            message: `${group.name}: only ${(scheduledMins/60).toFixed(1)}h/${(neededMins/60).toFixed(1)}h of "${req.activity.name}" scheduled`,
+            scheduled: (scheduledMins/60).toFixed(1), needed: (neededMins/60).toFixed(1),
+            groupId: group.id, activityId: req.activity.id,
+          });
+        }
+      }
+    }
   }
 
-  if (schedule.length > 0) {
-    prisma.scheduleEntry.createMany({ data: schedule });
-  }
+  if (schedule.length > 0) prisma.scheduleEntry.createMany({ data: schedule });
   return { schedule, conflicts, stats: { total: schedule.length, conflicts: conflicts.length } };
 }
 
@@ -342,6 +402,20 @@ export async function detectConflicts(timetableId) {
     const limitMins = (group.weeklyHoursLimit || 40) * 60;
     if (totalMins > limitMins) {
       conflicts.push({ type: 'weekly_hours_exceeded', message: `Group "${group.name}" exceeds weekly limit: ${(totalMins/60).toFixed(1)}h / ${group.weeklyHoursLimit}h allowed` });
+    }
+
+    // Unmet main session requirements
+    if (group.mainTeacherId && group.mainSessionHours > 0) {
+      const totalMinsNeeded = group.mainSessionHours * 60;
+      const scheduledMins = entries
+        .filter(e => e.groupId === group.id && e.activityId === 'main-' + group.id)
+        .reduce((sum, e) => sum + (timeToMinutes(e.endTime) - timeToMinutes(e.startTime)), 0);
+
+      if (scheduledMins < totalMinsNeeded) {
+        const hrsNeeded = (totalMinsNeeded / 60).toFixed(1);
+        const hrsScheduled = (scheduledMins / 60).toFixed(1);
+        conflicts.push({ type: 'unmet_requirement', message: `${group.name}: needs ${hrsNeeded}h of "Main Session", has ${hrsScheduled}h` });
+      }
     }
 
     // Unmet requirements

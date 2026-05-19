@@ -124,7 +124,7 @@ function SessionModal({ open, onClose, session, prefillDay, timetableId, teacher
     onDeleted(); onClose();
   };
 
-  const sel = { width:'100%', background:'#1e2535', border:'1px solid rgba(255,255,255,0.1)', borderRadius:10, padding:'8px 12px', color:'#e2e8f0', fontSize:13, outline:'none', boxSizing:'border-box' };
+
 
   return (
     <Modal open={open} onClose={onClose} title={session ? 'Edit Session' : 'Add Session'}>
@@ -132,13 +132,13 @@ function SessionModal({ open, onClose, session, prefillDay, timetableId, teacher
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
         <div>
           <label className="label">Day</label>
-          <select style={sel} value={form.day??2} onChange={e=>set('day',+e.target.value)}>
+          <select className="select" value={form.day??2} onChange={e=>set('day',+e.target.value)}>
             {ALL_DAYS.map((d,i)=><option key={i} value={i}>{d}</option>)}
           </select>
         </div>
         <div>
           <label className="label">Start Time</label>
-          <select style={sel} value={form.startTime||'08:00'} onChange={e=>set('startTime',e.target.value)}>
+          <select className="select" value={form.startTime||'08:00'} onChange={e=>set('startTime',e.target.value)}>
             {TIME_SLOTS.map(t=><option key={t} value={t}>{t}</option>)}
           </select>
         </div>
@@ -150,7 +150,7 @@ function SessionModal({ open, onClose, session, prefillDay, timetableId, teacher
       )}
       <div style={{ marginTop:12 }}>
         <label className="label">Activity</label>
-        <select style={sel} value={form.activityId||''} onChange={e=>set('activityId',e.target.value)}>
+        <select className="select" value={form.activityId||''} onChange={e=>set('activityId',e.target.value)}>
           <option value="">Select activity…</option>
           {activities.map(a=><option key={a.id} value={a.id}>{a.name} ({a.durationMinutes}min)</option>)}
         </select>
@@ -158,14 +158,14 @@ function SessionModal({ open, onClose, session, prefillDay, timetableId, teacher
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginTop:12 }}>
         <div>
           <label className="label">Teacher {form.activityId && '(qualified only)'}</label>
-          <select style={sel} value={form.teacherId||''} onChange={e=>set('teacherId',e.target.value)}>
+          <select className="select" value={form.teacherId||''} onChange={e=>set('teacherId',e.target.value)}>
             <option value="">Select teacher…</option>
             {filteredTeachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
         <div>
           <label className="label">Group</label>
-          <select style={sel} value={form.groupId||''} onChange={e=>set('groupId',e.target.value)}>
+          <select className="select" value={form.groupId||''} onChange={e=>set('groupId',e.target.value)}>
             <option value="">Select group…</option>
             {groups.map(g=><option key={g.id} value={g.id}>{g.name} ({g.studentCount})</option>)}
           </select>
@@ -178,7 +178,7 @@ function SessionModal({ open, onClose, session, prefillDay, timetableId, teacher
       )}
       <div style={{ marginTop:12 }}>
         <label className="label">Classroom</label>
-        <select style={sel} value={form.classroomId||''} onChange={e=>set('classroomId',e.target.value)}>
+        <select className="select" value={form.classroomId||''} onChange={e=>set('classroomId',e.target.value)}>
           <option value="">Select classroom…</option>
           {classrooms.map(r=><option key={r.id} value={r.id}>{r.name} (cap {r.capacity})</option>)}
         </select>
@@ -207,11 +207,13 @@ export default function Timetable() {
   const [groups,     setGroups]     = useState([]);
   const [classrooms, setClassrooms] = useState([]);
   const [timetables, setTimetables] = useState([]);
+  const [courses,    setCourses]    = useState([]);
   const [activeTTId, setActiveTTId] = useState('');
   const [loading,    setLoading]    = useState(false);
   const [sessionModal, setSessionModal] = useState(null);
-  const [filterGroup,  setFilterGroup]  = useState('all');
-  const [filterTeacher,setFilterTeacher]= useState('all');
+  const [filterCourse, setFilterCourse] = useState('all');
+  const [filterGroup,  setFilterGroup]  = useState('');
+  const [filterTeacher,setFilterTeacher]= useState('');
   const [dragId,     setDragId]     = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
   const [conflicts,  setConflicts]  = useState([]);
@@ -220,12 +222,12 @@ export default function Timetable() {
   const showToast = (msg, type='success') => { setToast({msg,type}); setTimeout(()=>setToast(null),3500); };
 
   const loadStatic = async () => {
-    const [t,a,g,r,tt] = await Promise.all([
+    const [t,a,g,r,tt,c] = await Promise.all([
       api.get('/teachers'), api.get('/activities'), api.get('/groups'),
-      api.get('/classrooms'), api.get('/timetables'),
+      api.get('/classrooms'), api.get('/timetables'), api.get('/courses')
     ]);
     setTeachers(t.data); setActivities(a.data); setGroups(g.data);
-    setClassrooms(r.data); setTimetables(tt.data);
+    setClassrooms(r.data); setTimetables(tt.data); setCourses(c.data);
     if (tt.data.length && !activeTTId) setActiveTTId(tt.data[0].id);
   };
 
@@ -255,8 +257,23 @@ export default function Timetable() {
   const activeTT     = timetables.find(t => t.id === activeTTId);
   const ttEntries    = entries.filter(e => e.timetableId === activeTTId);
   const filtered     = ttEntries
-    .filter(e => filterGroup   === 'all' || e.groupId   === filterGroup)
-    .filter(e => filterTeacher === 'all' || e.teacherId === filterTeacher);
+    .filter(e => {
+      if (!filterGroup || filterGroup === 'all') return true;
+      const g = groups.find(x => x.id === e.groupId);
+      return g && g.name.toLowerCase().includes(filterGroup.toLowerCase());
+    })
+    .filter(e => {
+      if (!filterTeacher || filterTeacher === 'all') return true;
+      const t = teachers.find(x => x.id === e.teacherId);
+      return t && t.name.toLowerCase().includes(filterTeacher.toLowerCase());
+    })
+    .filter(e => {
+      if (filterCourse === 'all') return true;
+      const g = groups.find(x => x.id === e.groupId);
+      const t = teachers.find(x => x.id === e.teacherId);
+      const a = activities.find(x => x.id === e.activityId);
+      return (g?.courseId === filterCourse || t?.courseId === filterCourse || a?.courseId === filterCourse);
+    });
 
   const usedDays    = [...new Set(filtered.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
   const displayDays = usedDays.length ? usedDays : [2,3,4,5,6];
@@ -349,24 +366,43 @@ export default function Timetable() {
               <Plus size={12} /> Create First Timetable
             </button>
           ) : (
-            <select value={activeTTId} onChange={e=>setActiveTTId(e.target.value)}
-              style={{ background:'#1e2535', border:'1px solid rgba(255,255,255,0.1)', borderRadius:9, padding:'6px 12px', color:'#e2e8f0', fontSize:12, outline:'none', minWidth:220 }}>
+          <select value={activeTTId} onChange={e=>setActiveTTId(e.target.value)}
+              className="select" style={{ minWidth:220 }}>
               {timetables.map(t => <option key={t.id} value={t.id}>{t.name} ({t._count?.entries??'?'} sessions)</option>)}
             </select>
           )}
         </div>
         <div className="flex items-center gap-2">
           <Filter size={13} className="text-surface-900/30 dark:text-white/30" />
-          <select style={{ background:'#1e2535', border:'1px solid rgba(255,255,255,0.1)', borderRadius:9, padding:'6px 10px', color:'#e2e8f0', fontSize:12, outline:'none', minWidth:130 }}
-            value={filterGroup} onChange={e=>setFilterGroup(e.target.value)}>
-            <option value="all">All Groups</option>
-            {groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
+          <select className="select" style={{ minWidth:120 }}
+            value={filterCourse} onChange={e=>setFilterCourse(e.target.value)}>
+            <option value="all">All Courses</option>
+            {courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <select style={{ background:'#1e2535', border:'1px solid rgba(255,255,255,0.1)', borderRadius:9, padding:'6px 10px', color:'#e2e8f0', fontSize:12, outline:'none', minWidth:150 }}
-            value={filterTeacher} onChange={e=>setFilterTeacher(e.target.value)}>
-            <option value="all">All Teachers</option>
-            {teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
+
+          <input 
+            className="input" 
+            style={{ minWidth:130 }}
+            placeholder="Group..."
+            list="tt-groups-list"
+            value={filterGroup === 'all' ? '' : filterGroup} 
+            onChange={e=>setFilterGroup(e.target.value)}
+          />
+          <datalist id="tt-groups-list">
+            {groups.map(g=><option key={g.id} value={g.name} />)}
+          </datalist>
+
+          <input 
+            className="input" 
+            style={{ minWidth:150 }}
+            placeholder="Teacher..."
+            list="tt-teachers-list"
+            value={filterTeacher === 'all' ? '' : filterTeacher} 
+            onChange={e=>setFilterTeacher(e.target.value)}
+          />
+          <datalist id="tt-teachers-list">
+            {teachers.map(t=><option key={t.id} value={t.name} />)}
+          </datalist>
         </div>
       </div>
 
@@ -410,7 +446,7 @@ export default function Timetable() {
                   const isDrop = dropTarget?.day===day && dropTarget?.time===time;
                   return (
                     <div key={`${day}-${time}`}
-                      className={`transition-all ${isDrop?'bg-brand-500/15 border-brand-500/40':'bg-black/5 dark:bg-white/5 border-transparent hover:border-black/10 dark:hover:border-white/10'}`}
+                      className={`transition-all ${isDrop?'bg-brand-500/15 border-brand-500/40':'bg-black/5 dark:bg-white/5 border-transparent hover:border-black/10 dark:hover:border-brand-500/25'}`}
                       style={{ minHeight:64, borderRadius:8, borderWidth:1, padding:evs.length?3:4, cursor:'pointer' }}
                       onClick={() => { if (!dragId && !evs.length) setSessionModal({ type:'new', day }); }}
                       onDragOver={e => { e.preventDefault(); setDropTarget({ day, time }); }}
@@ -418,18 +454,19 @@ export default function Timetable() {
                       onDrop={() => handleDrop(day, time)}
                     >
                       {evs.map(e => {
-                        const a = activities.find(x=>x.id===e.activityId);
+                        const a = activities.find(x=>x.id===e.activityId) || (e.activityId.startsWith('main-') ? { name: 'Main Session', color: '#10b981' } : null);
                         const t = teachers.find(x=>x.id===e.teacherId);
                         const g = groups.find(x=>x.id===e.groupId);
                         const r = classrooms.find(x=>x.id===e.classroomId);
                         const dur = a?.durationMinutes || (timeToMinutes(e.endTime)-timeToMinutes(e.startTime));
+                        const eventColor = t?.color || a?.color || '#10b981';
                         return (
                           <div key={e.id} draggable
                             onDragStart={ev=>{ ev.stopPropagation(); setDragId(e.id); }}
                             onDragEnd={()=>{ setDragId(null); setDropTarget(null); }}
                             onClick={ev=>{ ev.stopPropagation(); setSessionModal({ type:'edit', session:e }); }}
-                            style={{ borderRadius:7, padding:'5px 7px', marginBottom:2, background:(a?.color||'#10b981')+'22', border:`1.5px solid ${(a?.color||'#10b981')}40`, cursor:'grab', userSelect:'none', opacity:dragId===e.id?0.4:1, transition:'opacity 0.1s' }}>
-                            <div style={{ fontSize:10, fontWeight:800, color:a?.color||'#10b981', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{a?.name}</div>
+                            style={{ borderRadius:7, padding:'5px 7px', marginBottom:2, background:eventColor+'22', border:`1.5px solid ${eventColor}55`, cursor:'grab', userSelect:'none', opacity:dragId===e.id?0.4:1, transition:'opacity 0.1s' }}>
+                            <div style={{ fontSize:10, fontWeight:800, color:eventColor, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{a?.name}</div>
                             <div className="text-surface-900/70 dark:text-white/70" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{g?.name} · {t?.name?.split(' ')[0]}</div>
                             <div className="text-surface-900/50 dark:text-white/40" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>🏛 {r?.name} · {e.startTime}–{e.endTime}</div>
                             <div className="text-surface-900/40 dark:text-white/30" style={{ fontSize:8, marginTop:2 }}>⏱ {dur}min</div>

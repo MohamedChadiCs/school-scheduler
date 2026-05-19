@@ -13,11 +13,14 @@
   }
 
   body {
-    @apply bg-surface-50 text-surface-900 font-sans transition-colors duration-300;
-  }
-
-  .dark body {
-    @apply bg-surface-950 text-white;
+    @apply text-white font-sans;
+    background-color: #022c22;
+    background-image: 
+      radial-gradient(circle at 15% 0%, rgba(245, 158, 11, 0.08), transparent 35%),
+      radial-gradient(circle at 85% 100%, rgba(245, 158, 11, 0.08), transparent 35%),
+      linear-gradient(135deg, #022c22 0%, #011812 100%);
+    background-attachment: fixed;
+    background-size: cover;
   }
 
   ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -28,11 +31,11 @@
 
 @layer components {
   .card {
-    @apply bg-white dark:bg-white/5 border border-surface-200 dark:border-white/10 rounded-2xl backdrop-blur-sm p-5 shadow-sm dark:shadow-none transition-colors duration-300;
+    @apply bg-white dark:bg-white/5 border border-surface-200 dark:border-brand-500/20 rounded-2xl backdrop-blur-sm p-4 shadow-sm dark:shadow-none transition-colors duration-300 overflow-hidden min-w-0;
   }
 
   .card-hover {
-    @apply card transition-all duration-200 hover:border-surface-300 dark:hover:bg-white/10 dark:hover:border-white/20 hover:shadow-md dark:hover:shadow-lg;
+    @apply card transition-all duration-200 hover:border-surface-300 dark:hover:bg-white/10 dark:hover:border-brand-500/40 hover:shadow-md dark:hover:shadow-lg;
   }
 
   .btn-primary {
@@ -40,7 +43,7 @@
   }
 
   .btn-secondary {
-    @apply bg-surface-100 hover:bg-surface-200 dark:bg-white/10 dark:hover:bg-white/15 text-surface-700 hover:text-surface-900 dark:text-white/80 dark:hover:text-white font-medium px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 text-sm border border-transparent dark:border-white/10;
+    @apply bg-surface-100 hover:bg-surface-200 dark:bg-white/10 dark:hover:bg-white/15 text-surface-700 hover:text-surface-900 dark:text-white/80 dark:hover:text-white font-medium px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 text-sm border border-transparent dark:border-brand-500/25;
   }
 
   .btn-danger {
@@ -48,15 +51,29 @@
   }
 
   .input {
-    @apply bg-white dark:bg-white/10 border border-surface-200 dark:border-white/10 rounded-xl px-3 py-2 text-surface-900 dark:text-white placeholder-surface-400 dark:placeholder-white/30 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500/50 transition-all duration-150 w-full;
+    @apply bg-surface-950/60 border border-surface-600/30 rounded-xl px-3 py-2 text-white placeholder-white/30 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 transition-all duration-150 w-full;
   }
 
   .select {
-    @apply input appearance-none cursor-pointer;
+    @apply input appearance-none cursor-pointer pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.45)' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px;
+  }
+
+  .select:focus {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgba(16,185,129,0.8)' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  }
+
+  /* Native select option styling for dark mode */
+  .select option {
+    background-color: #022c22;
+    color: #f1f5f9;
   }
 
   .label {
-    @apply text-xs font-medium text-surface-500 dark:text-white/50 uppercase tracking-wider mb-1.5 block;
+    @apply text-xs font-medium text-white/50 uppercase tracking-wider mb-1.5 block;
   }
 
   .badge {
@@ -68,15 +85,20 @@
   }
 
   .badge-soft {
-    @apply badge bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30;
+    @apply badge bg-brand-100 dark:bg-brand-500/20 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-500/30;
   }
 
   .page-title {
-    @apply font-display text-2xl font-bold text-surface-900 dark:text-white;
+    @apply font-display text-xl md:text-2xl font-bold text-surface-900 dark:text-white leading-tight;
   }
 
   .section-title {
-    @apply font-display text-lg font-semibold text-surface-900 dark:text-white;
+    @apply font-display text-base md:text-lg font-semibold text-surface-900 dark:text-white;
+  }
+
+  /* Prevent text overflow in flex/grid children */
+  .truncate-flex {
+    @apply min-w-0 truncate;
   }
 }
 
@@ -88,9 +110,9 @@
   --fc-button-hover-bg-color: #e2e8f0;
   --fc-button-hover-border-color: #cbd5e1;
   --fc-button-text-color: #475569;
-  --fc-button-active-bg-color: #4c6ef5;
+  --fc-button-active-bg-color: #d97706;
   --fc-button-active-text-color: #ffffff;
-  --fc-today-bg-color: rgba(92,124,250,0.05);
+  --fc-today-bg-color: rgba(245,158,11,0.05);
   --fc-page-bg-color: transparent;
   --fc-neutral-bg-color: transparent;
   --fc-list-event-hover-bg-color: #f1f5f9;
@@ -100,13 +122,13 @@
 }
 
 .dark .fc {
-  --fc-border-color: rgba(255,255,255,0.08);
-  --fc-button-bg-color: rgba(255,255,255,0.08);
-  --fc-button-border-color: rgba(255,255,255,0.1);
-  --fc-button-hover-bg-color: rgba(255,255,255,0.15);
-  --fc-button-hover-border-color: rgba(255,255,255,0.2);
+  --fc-border-color: rgba(245,158,11,0.15);
+  --fc-button-bg-color: rgba(245,158,11,0.08);
+  --fc-button-border-color: rgba(245,158,11,0.2);
+  --fc-button-hover-bg-color: rgba(245,158,11,0.15);
+  --fc-button-hover-border-color: rgba(245,158,11,0.3);
   --fc-button-text-color: rgba(255,255,255,0.85);
-  --fc-today-bg-color: rgba(92,124,250,0.1);
+  --fc-today-bg-color: rgba(245,158,11,0.1);
   --fc-list-event-hover-bg-color: rgba(255,255,255,0.05);
   color: rgba(255,255,255,0.85);
 }
@@ -157,7 +179,7 @@
 }
 
 .fc .fc-timegrid-now-indicator-line {
-  border-color: #5c7cfa;
+  border-color: #f59e0b;
 }
 
 /* Rule builder drag styles */
@@ -187,8 +209,8 @@
 }
 
 .drop-zone.drag-over {
-  background: rgba(92,124,250,0.1);
-  border-color: rgba(92,124,250,0.5);
+  background: rgba(245,158,11,0.1);
+  border-color: rgba(245,158,11,0.5);
 }
 
 /* Animations */
