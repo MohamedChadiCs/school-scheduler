@@ -10,7 +10,7 @@ export default function StatCard({ label, value, icon: Icon, color = 'brand', tr
   const c = colors[color] || colors.brand;
 
   return (
-    <div className="card p-4 md:p-5 hover:border-black/20 dark:border-brand-500/35 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl min-w-0">
+    <div className="card-hover p-4 md:p-5 min-w-0">
       <div className="flex items-start justify-between mb-3 md:mb-4">
         <div className={`w-9 h-9 md:w-10 md:h-10 rounded-xl ${c.bg} border ${c.border} flex items-center justify-center shrink-0`}>
           <Icon size={16} className={c.text} />

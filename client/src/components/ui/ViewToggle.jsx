@@ -2,7 +2,7 @@ import { LayoutGrid, LayoutList, List } from 'lucide-react';
 
 export default function ViewToggle({ viewMode, setViewMode }) {
   return (
-    <div className="flex gap-1 bg-white/5 p-1 rounded-xl border border-brand-500/25">
+    <div className="flex gap-1 bg-white/[0.03] p-1 rounded-xl border border-brand-500/15 backdrop-blur-sm shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)]">
       <button 
         onClick={() => setViewMode('grid')} 
         title="Big Box (Large)"

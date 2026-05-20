@@ -12,7 +12,7 @@ export default function Settings() {
   const [smtpLoading, setSmtpLoading] = useState(false);
   const [smtp, setSmtp] = useState({
     smtpHost: '', smtpPort: 587, smtpUser: '', smtpPass: '',
-    senderEmail: '', senderName: 'SchoolSync',
+    senderEmail: '', senderName: 'Elite Academia',
   });
   const [defaultViewMode, setDefaultViewMode] = useState(localStorage.getItem('defaultViewMode') || 'grid');
   const [uiScale, setUiScale] = useState(localStorage.getItem('uiScale') || '16px');
@@ -61,7 +61,7 @@ export default function Settings() {
           <SettingsIcon size={22} className="text-white/60" />
           Settings
         </h1>
-        <p className="text-white/40 text-sm mt-1">Configure your SchoolSync platform</p>
+        <p className="text-white/40 text-sm mt-1">Configure your Elite Academia platform</p>
       </div>
 
       {/* Profile */}
@@ -133,7 +133,7 @@ export default function Settings() {
             </div>
             <div>
               <label className="label">Sender Name</label>
-              <input className="input" placeholder="SchoolSync" value={smtp.senderName} onChange={e => setS('senderName', e.target.value)} />
+              <input className="input" placeholder="Elite Academia" value={smtp.senderName} onChange={e => setS('senderName', e.target.value)} />
             </div>
           </div>
 
@@ -230,7 +230,7 @@ export default function Settings() {
       <div className="card p-6 border-brand-500/20 bg-brand-500/5">
         <h2 className="section-title flex items-center gap-2 mb-3">
           <Info size={16} className="text-brand-400" />
-          About SchoolSync
+          About Elite Academia
         </h2>
         <div className="text-sm text-white/50 space-y-1.5">
           <div className="flex justify-between"><span>Version</span><span className="text-white/70 font-mono">3.0.0</span></div>

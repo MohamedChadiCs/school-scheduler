@@ -27,7 +27,7 @@ export default function Login() {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-600 mb-4 shadow-lg shadow-brand-600/30">
             <School size={26} className="text-surface-900 dark:text-white" />
           </div>
-          <h1 className="font-display font-bold text-xl md:text-2xl text-surface-900 dark:text-white truncate">SchoolSync</h1>
+          <h1 className="font-display font-bold text-xl md:text-2xl text-surface-900 dark:text-white truncate">Elite Academia</h1>
           <p className="text-surface-900/40 dark:text-white/40 mt-1.5 text-sm">Admin Panel — Sign in to continue</p>
         </div>
 
