@@ -35,6 +35,7 @@ const TeacherSchema = new Schema({
   activityIds:    [String],
   availableDays:  { type: [Number], default: [2,3,4,5,6] },
   courseId:       { type: String, default: null },
+  isHeadTeacher:  { type: Boolean, default: false },
 }, { timestamps: true });
 
 const ActivitySchema = new Schema({
@@ -59,6 +60,7 @@ const GroupSchema = new Schema({
   mainTeacherId: { type: String, default: null },
   mainSessionHours: { type: Number, default: 0 },
   courseId: { type: String, default: null },
+  category: { type: String, default: 'kids' },
 }, { timestamps: true });
 
 const ClassroomSchema = new Schema({
@@ -264,7 +266,7 @@ export const db = {
       return t ? hydrateTeacher(t, include) : null;
     },
     create: ({ data, include }) => {
-      const t = { name:'', email: null, phone:null, color:'#10b981', maxHoursPerDay:6, maxHoursPerWeek:24, activityIds:[], availableDays:[2,3,4,5,6], courseId:null, ...data, id: data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+      const t = { name:'', email: null, phone:null, color:'#10b981', maxHoursPerDay:6, maxHoursPerWeek:24, activityIds:[], availableDays:[2,3,4,5,6], courseId:null, isHeadTeacher:false, ...data, id: data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
       // Normalize empty email to null to avoid unique index conflicts
       if (!t.email) t.email = null;
       _cache.teachers.push(t);
@@ -396,6 +398,7 @@ export const db = {
         name:'', level:'', studentCount:30, allowedDays:[2,3,4,5,6],
         allowedStart:'08:00', allowedEnd:'17:00', weeklyHoursLimit:40,
         mainTeacherId: null, mainSessionHours: 0, courseId: null,
+        category: 'kids',
         ...data,
         weeklyRequirements: reqs.map(r => ({ id:newId(), activityId:r.activityId, sessionsPerWeek:r.sessionsPerWeek })),
         id: data.id||newId(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()

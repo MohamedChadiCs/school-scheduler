@@ -214,6 +214,7 @@ export default function Timetable() {
   const [filterCourse, setFilterCourse] = useState('all');
   const [filterGroup,  setFilterGroup]  = useState('');
   const [filterTeacher,setFilterTeacher]= useState('');
+  const [filterCategory, setFilterCategory] = useState('all');
   const [dragId,     setDragId]     = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
   const [conflicts,  setConflicts]  = useState([]);
@@ -268,11 +269,13 @@ export default function Timetable() {
       return t && t.name.toLowerCase().includes(filterTeacher.toLowerCase());
     })
     .filter(e => {
-      if (filterCourse === 'all') return true;
+      if (filterCourse === 'all' && filterCategory === 'all') return true;
       const g = groups.find(x => x.id === e.groupId);
       const t = teachers.find(x => x.id === e.teacherId);
       const a = activities.find(x => x.id === e.activityId);
-      return (g?.courseId === filterCourse || t?.courseId === filterCourse || a?.courseId === filterCourse);
+      const matchesCourse = (g?.courseId === filterCourse || t?.courseId === filterCourse || a?.courseId === filterCourse);
+      const matchesCategory = filterCategory === 'all' || (g && g.category === filterCategory);
+      return matchesCourse && matchesCategory;
     });
 
   const usedDays    = [...new Set(filtered.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
@@ -378,6 +381,16 @@ export default function Timetable() {
             value={filterCourse} onChange={e=>setFilterCourse(e.target.value)}>
             <option value="all">All Courses</option>
             {courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+
+          <select className="select" style={{ minWidth:120 }}
+            value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}>
+            <option value="all">All Categories</option>
+            <option value="kids">Kids</option>
+            <option value="juniors">Juniors</option>
+            <option value="teen">Teen</option>
+            <option value="seniors">Seniors</option>
+            <option value="adults">Adults</option>
           </select>
 
           <input 

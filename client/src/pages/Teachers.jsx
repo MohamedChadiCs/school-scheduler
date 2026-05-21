@@ -4,6 +4,7 @@ import Modal from '../components/ui/Modal.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import ViewToggle from '../components/ui/ViewToggle.jsx';
 import api from '../utils/api.js';
+import Stepper, { Step } from '../components/ui/Stepper.jsx';
 
 const ALL_DAYS = ['Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'];
 const DAY_SHORT = ['Sat','Sun','Mon','Tue','Wed','Thu','Fri'];
@@ -34,6 +35,7 @@ function TeacherForm({ teacher, activities, onSave, onClose }) {
   });
   const [courses, setCourses] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     api.get('/courses').then(res => setCourses(res.data));
@@ -43,115 +45,157 @@ function TeacherForm({ teacher, activities, onSave, onClose }) {
   const toggleAct = id => set('activityIds', form.activityIds.includes(id) ? form.activityIds.filter(x => x !== id) : [...form.activityIds, id]);
   const toggleDay = i => set('availableDays', form.availableDays.includes(i) ? form.availableDays.filter(x => x !== i) : [...form.availableDays, i].sort((a,b)=>a-b));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const canNavigateNext = (step) => {
+    if (step === 1) {
+      if (!form.name.trim()) {
+        setErrorMsg('Please enter a full name.');
+        return false;
+      }
+    }
+    setErrorMsg('');
+    return true;
+  };
+
+  const handleSubmit = async () => {
+    if (!form.name.trim()) {
+      setErrorMsg('Please enter a full name.');
+      return;
+    }
     setSaving(true);
     try {
       if (teacher?.id) await api.put(`/teachers/${teacher.id}`, form);
       else await api.post('/teachers', form);
       onSave();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'An error occurred while saving.');
     } finally { setSaving(false); }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="label">Full Name</label>
-          <input className="input" value={form.name} onChange={e => set('name', e.target.value)} required />
+    <div className="space-y-4">
+      {errorMsg && (
+        <div className="px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold animate-shake">
+          {errorMsg}
         </div>
-        <div>
-          <label className="label">Email <span className="text-white/30 font-normal text-xs">(optional)</span></label>
-          <input className="input" value={form.email} onChange={e => set('email', e.target.value)} placeholder="teacher@school.com" />
-        </div>
-        <div>
-          <label className="label">Phone</label>
-          <input className="input" value={form.phone} onChange={e => set('phone', e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="label">Max H/Day</label>
-            <input type="number" min={1} max={12} className="input" value={form.maxHoursPerDay} onChange={e => set('maxHoursPerDay', +e.target.value)} />
+      )}
+
+      <Stepper
+        initialStep={1}
+        saving={saving}
+        onClose={onClose}
+        canNavigateNext={canNavigateNext}
+        onFinalStepCompleted={handleSubmit}
+        nextButtonText="Next"
+        backButtonText="Back"
+      >
+        {/* Step 1: Basic Info */}
+        <Step>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="label">Full Name</label>
+                <input className="input" value={form.name} onChange={e => { set('name', e.target.value); setErrorMsg(''); }} required placeholder="e.g. John Doe" />
+              </div>
+              <div>
+                <label className="label">Email <span className="text-white/30 font-normal text-xs">(optional)</span></label>
+                <input className="input" value={form.email} onChange={e => set('email', e.target.value)} placeholder="teacher@school.com" />
+              </div>
+              <div>
+                <label className="label">Phone</label>
+                <input className="input" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="+123456789" />
+              </div>
+              <div>
+                <label className="label">Course (Optional)</label>
+                <select className="select" value={form.courseId} onChange={e => set('courseId', e.target.value)}>
+                  <option value="">None (Standalone)</option>
+                  {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="label">Teacher Color</label>
+              <div className="flex flex-wrap gap-2 items-center">
+                {TEACHER_COLORS.map(c => (
+                  <button key={c} type="button" onClick={() => set('color', c)}
+                    className="w-7 h-7 rounded-full border-2 transition-all hover:scale-110"
+                    style={{ background: c, borderColor: form.color === c ? 'white' : 'transparent', boxShadow: form.color === c ? `0 0 0 3px ${c}55` : 'none' }}
+                  />
+                ))}
+                <label
+                  className="relative w-7 h-7 rounded-full border-2 cursor-pointer transition-all hover:scale-110 flex items-center justify-center"
+                  title="Custom color"
+                  style={{
+                    background: form.color,
+                    borderColor: !TEACHER_COLORS.includes(form.color) ? 'white' : 'transparent',
+                    boxShadow: !TEACHER_COLORS.includes(form.color) ? `0 0 0 3px ${form.color}55` : 'none'
+                  }}>
+                  <span className="text-white/70 text-xs font-bold leading-none select-none">+</span>
+                  <input
+                    type="color"
+                    className="sr-only"
+                    value={form.color || '#10b981'}
+                    onChange={e => set('color', e.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
           </div>
-          <div>
-            <label className="label">Max H/Week</label>
-            <input type="number" min={1} max={50} className="input" value={form.maxHoursPerWeek} onChange={e => set('maxHoursPerWeek', +e.target.value)} />
+        </Step>
+
+        {/* Step 2: Subject competence */}
+        <Step>
+          <div className="space-y-4">
+            <p className="text-xs text-white/40">Select the activities this teacher is qualified to teach:</p>
+            {activities.length === 0 ? (
+              <div className="text-center text-xs text-white/30 py-4">No activities created yet.</div>
+            ) : (
+              <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+                {activities.map(a => {
+                  const sel = form.activityIds.includes(a.id);
+                  return (
+                    <button type="button" key={a.id} onClick={() => toggleAct(a.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${sel ? 'bg-brand-500/20 text-brand-400 border-brand-500/40 shadow-sm' : 'bg-surface-800/50 text-surface-400 border-surface-700/50 hover:bg-surface-700/50 hover:text-white'}`}>
+                      {a.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-        <div className="col-span-2">
-          <label className="label">Course (Optional)</label>
-          <select className="select" value={form.courseId} onChange={e => set('courseId', e.target.value)}>
-            <option value="">None (Standalone)</option>
-            {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-      </div>
+        </Step>
 
-      <div>
-        <label className="label">Teacher Color</label>
-        <div className="flex flex-wrap gap-2 items-center">
-          {TEACHER_COLORS.map(c => (
-            <button key={c} type="button" onClick={() => set('color', c)}
-              className="w-7 h-7 rounded-full border-2 transition-all hover:scale-110"
-              style={{ background: c, borderColor: form.color === c ? 'white' : 'transparent', boxShadow: form.color === c ? `0 0 0 3px ${c}55` : 'none' }}
-            />
-          ))}
-          <label
-            className="relative w-7 h-7 rounded-full border-2 cursor-pointer transition-all hover:scale-110 flex items-center justify-center"
-            title="Custom color"
-            style={{
-              background: form.color,
-              borderColor: !TEACHER_COLORS.includes(form.color) ? 'white' : 'transparent',
-              boxShadow: !TEACHER_COLORS.includes(form.color) ? `0 0 0 3px ${form.color}55` : 'none'
-            }}>
-            <span className="text-white/70 text-xs font-bold leading-none select-none">+</span>
-            <input
-              type="color"
-              className="sr-only"
-              value={form.color || '#10b981'}
-              onChange={e => set('color', e.target.value)}
-            />
-          </label>
-        </div>
-      </div>
+        {/* Step 3: Work Constraints */}
+        <Step>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="label">Max Hours / Day</label>
+                <input type="number" min={1} max={12} className="input" value={form.maxHoursPerDay} onChange={e => set('maxHoursPerDay', +e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Max Hours / Week</label>
+                <input type="number" min={1} max={50} className="input" value={form.maxHoursPerWeek} onChange={e => set('maxHoursPerWeek', +e.target.value)} />
+              </div>
+            </div>
 
-      <div>
-        <label className="label">Activities</label>
-        <div className="flex flex-wrap gap-2">
-          {activities.map(a => {
-            const sel = form.activityIds.includes(a.id);
-            return (
-              <button type="button" key={a.id} onClick={() => toggleAct(a.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${sel ? 'bg-brand-500/20 text-brand-400 border-brand-500/40' : 'bg-surface-800/50 text-surface-400 border-surface-700/50 hover:bg-surface-700/50 hover:text-white'}`}>
-                {a.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <label className="label">Available Days (full week)</label>
-        <div className="flex gap-1.5">
-          {ALL_DAYS.map((d, i) => {
-            const ok = form.availableDays.includes(i);
-            return (
-              <button key={i} type="button" onClick={() => toggleDay(i)}
-                className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${ok ? 'bg-brand-500 text-white border-brand-600 shadow-sm shadow-brand-500/20' : 'bg-surface-50 dark:bg-surface-800/50 text-surface-600 dark:text-surface-400 border-surface-200 dark:border-surface-700/50 hover:bg-surface-100 dark:hover:bg-surface-700/50 hover:text-surface-900 dark:hover:text-white'}`}>
-                {DAY_SHORT[i]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex gap-3 pt-1">
-        <button type="button" onClick={onClose} className="btn-secondary flex-1 justify-center">Cancel</button>
-        <button type="submit" disabled={saving} className="btn-primary flex-1 justify-center">
-          {saving ? <Spinner size="sm" /> : (teacher?.id ? 'Update Teacher' : 'Add Teacher')}
-        </button>
-      </div>
-    </form>
+            <div>
+              <label className="label">Available Days</label>
+              <div className="flex gap-1">
+                {ALL_DAYS.map((d, i) => {
+                  const ok = form.availableDays.includes(i);
+                  return (
+                    <button key={i} type="button" onClick={() => toggleDay(i)}
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${ok ? 'bg-brand-500 text-white border-brand-600 shadow-sm shadow-brand-500/20' : 'bg-surface-50 dark:bg-surface-800/50 text-surface-600 dark:text-surface-400 border-surface-200 dark:border-surface-700/50 hover:bg-surface-100 dark:hover:bg-surface-700/50 hover:text-surface-900 dark:hover:text-white'}`}>
+                      {DAY_SHORT[i]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </Step>
+      </Stepper>
+    </div>
   );
 }
 

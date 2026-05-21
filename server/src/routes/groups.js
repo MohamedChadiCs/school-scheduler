@@ -33,7 +33,7 @@ groupsRouter.get('/:id', async (req, res, next) => {
 // ── POST /api/groups ──────────────────────────────────────────────────────────
 groupsRouter.post('/', async (req, res, next) => {
   try {
-    const { name, level, studentCount, allowedDays, allowedStart, allowedEnd, weeklyHoursLimit, weeklyRequirements, mainTeacherId, mainSessionHours, courseId } = req.body;
+    const { name, level, studentCount, allowedDays, allowedStart, allowedEnd, weeklyHoursLimit, weeklyRequirements, mainTeacherId, mainSessionHours, courseId, category } = req.body;
     if (!name) return res.status(400).json({ error: 'Name required' });
     const group = await db.group.create({
       data: {
@@ -45,6 +45,7 @@ groupsRouter.post('/', async (req, res, next) => {
         mainTeacherId: mainTeacherId || null,
         mainSessionHours: mainSessionHours || 0,
         courseId: courseId || null,
+        category: category || 'kids',
         weeklyRequirements: weeklyRequirements?.length
           ? { create: weeklyRequirements.map(r => ({ activityId: r.activityId, sessionsPerWeek: r.sessionsPerWeek })) }
           : undefined,
@@ -58,7 +59,7 @@ groupsRouter.post('/', async (req, res, next) => {
 // ── PUT /api/groups/:id ───────────────────────────────────────────────────────
 groupsRouter.put('/:id', async (req, res, next) => {
   try {
-    const { name, level, studentCount, allowedDays, allowedStart, allowedEnd, weeklyHoursLimit, weeklyRequirements, mainTeacherId, mainSessionHours, courseId } = req.body;
+    const { name, level, studentCount, allowedDays, allowedStart, allowedEnd, weeklyHoursLimit, weeklyRequirements, mainTeacherId, mainSessionHours, courseId, category } = req.body;
     await db.weeklyRequirement.deleteMany({ where: { groupId: req.params.id } });
     const group = await db.group.update({
       where: { id: req.params.id },
@@ -71,6 +72,7 @@ groupsRouter.put('/:id', async (req, res, next) => {
         mainTeacherId: mainTeacherId || null,
         mainSessionHours: mainSessionHours || 0,
         courseId: courseId || null,
+        category: category || 'kids',
         weeklyRequirements: weeklyRequirements?.length
           ? { create: weeklyRequirements.map(r => ({ activityId: r.activityId, sessionsPerWeek: r.sessionsPerWeek })) }
           : undefined,

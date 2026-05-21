@@ -252,14 +252,120 @@
   border-color: rgba(245,158,11,0.5);
 }
 
-/* Animations */
-.animate-fade-in { animation: fadeIn 0.3s ease-out; }
-.animate-slide-up { animation: slideUp 0.3s ease-out; }
-.animate-scale-in { animation: scaleIn 0.2s ease-out; }
+/* ─── Premium easing curves ─── */
+:root {
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-sidebar: cubic-bezier(0.22, 0.68, 0, 1);
+}
 
-@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
-@keyframes slideUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: translateY(0) } }
-@keyframes scaleIn { from { opacity: 0; transform: scale(0.95) } to { opacity: 1; transform: scale(1) } }
+/* ─── Animations ─── */
+.animate-fade-in { animation: fadeIn 0.4s var(--ease-out-expo) both; }
+.animate-slide-up { animation: slideUp 0.45s var(--ease-out-expo) both; }
+.animate-scale-in { animation: scaleIn 0.35s var(--ease-spring) both; }
+.animate-slide-right { animation: slideRight 0.4s var(--ease-out-expo) both; }
+
+@keyframes fadeIn {
+  from { opacity: 0 }
+  to { opacity: 1 }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px) }
+  60% { opacity: 1 }
+  to { opacity: 1; transform: translateY(0) }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.92) }
+  to { opacity: 1; transform: scale(1) }
+}
+@keyframes slideRight {
+  from { opacity: 0; transform: translateX(-12px) }
+  to { opacity: 1; transform: translateX(0) }
+}
+
+/* ─── Sidebar-specific transitions ─── */
+.sidebar-transition {
+  transition-property: width, transform, opacity, box-shadow, border-color;
+  transition-duration: 420ms;
+  transition-timing-function: var(--ease-sidebar);
+}
+
+.sidebar-nav-item {
+  transition: background 200ms var(--ease-in-out-smooth),
+              color 200ms var(--ease-in-out-smooth),
+              border-color 200ms var(--ease-in-out-smooth),
+              box-shadow 250ms var(--ease-in-out-smooth),
+              transform 200ms var(--ease-spring),
+              padding 350ms var(--ease-sidebar);
+}
+
+.sidebar-nav-item:hover {
+  transform: translateX(2px);
+}
+
+.sidebar-nav-item:active {
+  transform: scale(0.97);
+}
+
+/* Nav label fade for sidebar collapse/expand */
+.nav-label {
+  transition: opacity 250ms var(--ease-in-out-smooth),
+              max-width 350ms var(--ease-sidebar),
+              margin 350ms var(--ease-sidebar);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.nav-label-visible {
+  opacity: 1;
+  max-width: 200px;
+}
+
+.nav-label-hidden {
+  opacity: 0;
+  max-width: 0;
+  margin-left: 0 !important;
+}
+
+/* Sidebar backdrop */
+.sidebar-backdrop {
+  transition: opacity 350ms var(--ease-in-out-smooth),
+              backdrop-filter 350ms var(--ease-in-out-smooth);
+}
+
+/* Content area push */
+.content-push {
+  transition: padding-left 420ms var(--ease-sidebar);
+}
+
+/* Active nav glow pulse */
+.nav-active-glow {
+  box-shadow: 0 2px 12px rgba(217, 119, 6, 0.08),
+              inset 0 1px 0 rgba(245, 158, 11, 0.1);
+}
+
+/* Staggered nav item entrance */
+.nav-stagger { animation: navSlideIn 0.35s var(--ease-out-expo) both; }
+@keyframes navSlideIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Sidebar footer slide up */
+.sidebar-footer {
+  transition: opacity 300ms var(--ease-in-out-smooth),
+              transform 300ms var(--ease-out-expo);
+}
+
+/* Button press micro-animation */
+.btn-press {
+  transition: transform 150ms var(--ease-spring),
+              box-shadow 150ms var(--ease-in-out-smooth);
+}
+.btn-press:active {
+  transform: scale(0.95);
+}
 
 /* Grid shimmer loading */
 .shimmer {

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Trash2, Copy, FolderOpen, Edit2, Calendar, Clock, Users, BookOpen, Check, X, Printer, FileDown, Mail, Send, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, Copy, FolderOpen, Edit2, Calendar, Clock, Users, BookOpen, Check, X, Printer, FileDown, AlertCircle, CheckCircle2 } from 'lucide-react';
 import Spinner from '../components/ui/Spinner.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import api from '../utils/api.js';
@@ -22,10 +22,7 @@ export default function SavedTimetables() {
   const [viewLoading, setViewLoading] = useState(false);
   const [printingId, setPrintingId] = useState(null);
   const [conflicts, setConflicts] = useState([]);
-  const [emailTT, setEmailTT] = useState(null);      // timetable being emailed
-  const [emailMsg, setEmailMsg] = useState('');       // custom message
-  const [emailSending, setEmailSending] = useState(false);
-  const [emailResult, setEmailResult] = useState(null); // { sent, skipped }
+
 
   const load = async () => {
     setLoading(true);
@@ -209,34 +206,7 @@ export default function SavedTimetables() {
 
   const cancelForm = () => { setCreating(false); setEditingId(null); setFormName(''); setFormDesc(''); };
 
-  const sendEmails = async () => {
-    if (!emailTT) return;
-    setEmailSending(true);
-    setEmailResult(null);
-    try {
-      const { data } = await api.post(`/timetables/${emailTT.id}/email-teachers`, {
-        customMessage: emailMsg,
-      });
-      setEmailResult(data);
-    } catch (err) {
-      const msg = err.response?.data?.error || err.message;
-      setEmailResult({ error: msg, sent: [], skipped: [] });
-    } finally {
-      setEmailSending(false);
-    }
-  };
 
-  const openEmailModal = (tt) => {
-    setEmailTT(tt);
-    setEmailMsg('');
-    setEmailResult(null);
-  };
-
-  const closeEmailModal = () => {
-    setEmailTT(null);
-    setEmailMsg('');
-    setEmailResult(null);
-  };
 
   const { teachers, activities, groups, classrooms } = viewMeta;
   const usedDays = [...new Set(viewEntries.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
@@ -318,9 +288,7 @@ export default function SavedTimetables() {
                 <button onClick={() => quickPrint(tt, true)} disabled={printingId === tt.id} className="btn-secondary text-xs px-2.5 py-1.5" title="Save PDF">
                   {printingId === tt.id ? <Spinner size="xs" /> : <FileDown size={12} />}
                 </button>
-                <button onClick={() => openEmailModal(tt)} className="btn-secondary text-xs px-2.5 py-1.5 text-brand-400 border-brand-500/20 hover:bg-brand-500/10" title="Email Teachers">
-                  <Mail size={12} /> Email
-                </button>
+
                 <div className="w-px h-4 bg-white/10 mx-1"></div>
                 <button onClick={() => startEdit(tt)} className="btn-secondary text-xs px-2.5 py-1.5" title="Edit name">
                   <Edit2 size={12} />
@@ -461,98 +429,7 @@ export default function SavedTimetables() {
         </div>
       </Modal>
 
-      {/* Email Teachers Modal */}
-      <Modal open={!!emailTT} onClose={closeEmailModal} title={`✉️ Email Teachers — ${emailTT?.name || ''}`} size="lg">
-        {!emailResult ? (
-          <div className="space-y-4">
-            <p className="text-white/50 text-sm">
-              Each teacher with a valid email address will receive a personalized PDF of their own sessions plus the full timetable PDF attached.
-            </p>
-            <div>
-              <label className="label">Custom Message (shown in email body)</label>
-              <textarea
-                className="input resize-none"
-                rows={5}
-                placeholder="e.g. Dear Teacher, please find your schedule for the upcoming semester attached. Please contact us if you have any questions."
-                value={emailMsg}
-                onChange={e => setEmailMsg(e.target.value)}
-              />
-            </div>
-            <div className="flex gap-3 justify-end">
-              <button onClick={closeEmailModal} className="btn-secondary">Cancel</button>
-              <button
-                onClick={sendEmails}
-                disabled={emailSending}
-                className="btn-primary"
-              >
-                {emailSending ? <><Spinner size="sm" /> Generating PDFs & Sending…</> : <><Send size={14} /> Send to All Teachers</>}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* Error */}
-            {emailResult.error && (
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/25">
-                <AlertCircle size={16} className="text-red-400 mt-0.5 flex-shrink-0" />
-                <div>
-                  <div className="text-red-400 font-semibold text-sm mb-0.5">Failed to send</div>
-                  <div className="text-red-300/70 text-xs">{emailResult.error}</div>
-                </div>
-              </div>
-            )}
 
-            {/* Sent */}
-            {emailResult.sent?.length > 0 && (
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <CheckCircle2 size={15} className="text-brand-400" />
-                  <span className="text-brand-400 font-semibold text-sm">Successfully sent ({emailResult.sent.length})</span>
-                </div>
-                <div className="space-y-1">
-                  {emailResult.sent.map((t, i) => (
-                    <div key={i} className="flex items-center gap-2 text-xs text-white/70 px-3 py-1.5 rounded-lg bg-brand-500/8 border border-brand-500/15">
-                      <CheckCircle2 size={11} className="text-brand-400" />
-                      <span className="font-medium text-white/90">{t.name}</span>
-                      <span className="text-white/40">→ {t.email}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Skipped */}
-            {emailResult.skipped?.length > 0 && (
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <AlertCircle size={15} className="text-amber-400" />
-                  <span className="text-amber-400 font-semibold text-sm">Skipped — inform manually ({emailResult.skipped.length})</span>
-                </div>
-                <div className="space-y-1">
-                  {emailResult.skipped.map((t, i) => (
-                    <div key={i} className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg bg-amber-500/8 border border-amber-500/20">
-                      <AlertCircle size={11} className="text-amber-400" />
-                      <span className="font-medium text-white/90">{t.name}</span>
-                      <span className="text-amber-400/60">— {t.reason}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {emailResult.sent?.length === 0 && emailResult.skipped?.length === 0 && !emailResult.error && (
-              <div className="text-white/40 text-sm text-center py-4">No teachers with sessions found in this timetable.</div>
-            )}
-
-            <div className="flex gap-3 justify-end pt-2">
-              <button onClick={closeEmailModal} className="btn-secondary">Close</button>
-              <button onClick={() => { setEmailResult(null); }} className="btn-primary">
-                <Mail size={14} /> Send Again
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
 
       {/* Toast */}
       {toast && (

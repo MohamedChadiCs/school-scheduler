@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore.js';
-import { School, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import logo from '../logo.jpg';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -24,8 +25,8 @@ export default function Login() {
 
       <div className="relative w-full max-w-md animate-slide-up">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-600 mb-4 shadow-lg shadow-brand-600/30">
-            <School size={26} className="text-surface-900 dark:text-white" />
+          <div className="inline-flex items-center justify-center mb-4">
+            <img src={logo} alt="Elite Academia Logo" className="w-20 h-20 object-contain rounded-2xl shadow-lg border border-white/10" />
           </div>
           <h1 className="font-display font-bold text-xl md:text-2xl text-surface-900 dark:text-white truncate">Elite Academia</h1>
           <p className="text-surface-900/40 dark:text-white/40 mt-1.5 text-sm">Admin Panel — Sign in to continue</p>

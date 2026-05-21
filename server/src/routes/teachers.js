@@ -30,7 +30,7 @@ teachersRouter.get('/:id', async (req, res, next) => {
 // ── POST /api/teachers ────────────────────────────────────────────────────────
 teachersRouter.post('/', async (req, res, next) => {
   try {
-    const { name, email, phone, color, maxHoursPerDay, maxHoursPerWeek, activityIds, availableDays, courseId } = req.body;
+    const { name, email, phone, color, maxHoursPerDay, maxHoursPerWeek, activityIds, availableDays, courseId, isHeadTeacher } = req.body;
     if (!name) return res.status(400).json({ error: 'Name is required' });
     const days = availableDays || [2,3,4,5,6];
     const teacher = await db.teacher.create({
@@ -41,6 +41,7 @@ teachersRouter.post('/', async (req, res, next) => {
         maxHoursPerWeek: maxHoursPerWeek || 24,
         availableDays: days.map(Number),
         courseId: courseId || null,
+        isHeadTeacher: !!isHeadTeacher,
       },
     });
     if (activityIds?.length) {
@@ -59,7 +60,7 @@ teachersRouter.post('/', async (req, res, next) => {
 // ── PUT /api/teachers/:id ─────────────────────────────────────────────────────
 teachersRouter.put('/:id', async (req, res, next) => {
   try {
-    const { name, email, phone, color, maxHoursPerDay, maxHoursPerWeek, activityIds, availableDays, courseId } = req.body;
+    const { name, email, phone, color, maxHoursPerDay, maxHoursPerWeek, activityIds, availableDays, courseId, isHeadTeacher } = req.body;
     const days = availableDays || [2,3,4,5,6];
     await db.teacherActivity.deleteMany({ where: { teacherId: req.params.id } });
     await db.teacher.update({
@@ -71,6 +72,7 @@ teachersRouter.put('/:id', async (req, res, next) => {
         maxHoursPerWeek: maxHoursPerWeek || 24,
         availableDays: days.map(Number),
         courseId: courseId || null,
+        isHeadTeacher: isHeadTeacher !== undefined ? !!isHeadTeacher : undefined,
       },
     });
     if (activityIds?.length) {
@@ -83,6 +85,27 @@ teachersRouter.put('/:id', async (req, res, next) => {
       include: { activities: { include: { activity: true } }, availability: true },
     });
     res.json(full);
+  } catch (e) { next(e); }
+});
+
+// ── POST /api/teachers/bulk-head-teachers ────────────────────────────────────
+teachersRouter.post('/bulk-head-teachers', async (req, res, next) => {
+  try {
+    const { headTeacherIds } = req.body;
+    if (!Array.isArray(headTeacherIds)) {
+      return res.status(400).json({ error: 'headTeacherIds must be an array' });
+    }
+    const teachers = await db.teacher.findMany();
+    for (const t of teachers) {
+      const isHead = headTeacherIds.includes(t.id);
+      if (t.isHeadTeacher !== isHead) {
+        await db.teacher.update({
+          where: { id: t.id },
+          data: { isHeadTeacher: isHead }
+        });
+      }
+    }
+    res.json({ success: true });
   } catch (e) { next(e); }
 });
 

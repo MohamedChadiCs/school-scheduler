@@ -16,6 +16,7 @@ import Conflicts from './pages/Conflicts.jsx';
 import Settings from './pages/Settings.jsx';
 import Courses from './pages/Courses.jsx';
 import Reports from './pages/Reports.jsx';
+import EmailForwarding from './pages/EmailForwarding.jsx';
 
 function ProtectedRoute({ children }) {
   const token = useAuthStore(s => s.token);
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="conflicts" element={<Conflicts />} />
           <Route path="courses" element={<Courses />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="email-forwarding" element={<EmailForwarding />} />
           <Route path="settings" element={<Settings />} />
         </Route>
       </Routes>

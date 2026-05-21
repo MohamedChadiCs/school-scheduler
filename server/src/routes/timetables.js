@@ -117,3 +117,63 @@ timetablesRouter.post('/:id/email-teachers', async (req, res, next) => {
     res.json(result);
   } catch (e) { next(e); }
 });
+
+// ── POST /api/timetables/forward-emails ───────────────────────────────────────
+timetablesRouter.post('/forward-emails', async (req, res, next) => {
+  try {
+    const { timetableIds, headTeacherIds, recipientTeacherIds, emailType, customMessage, emailTheme, pdfTheme } = req.body;
+    if (!Array.isArray(timetableIds) || timetableIds.length === 0) {
+      return res.status(400).json({ error: 'At least one timetableId is required' });
+    }
+
+    const settings = await db.settings.get();
+    const missing = ['smtpHost', 'smtpUser', 'smtpPass', 'senderEmail'].filter(k => !settings[k]);
+    if (missing.length > 0) {
+      return res.status(400).json({
+        error: `SMTP not fully configured. Missing: ${missing.join(', ')}. Please update Settings.`,
+      });
+    }
+
+    // Fetch all static database records
+    const [teachers, activities, groups, classrooms] = await Promise.all([
+      db.teacher.findMany(),
+      db.activity.findMany(),
+      db.group.findMany(),
+      db.classroom.findMany(),
+    ]);
+
+    // Fetch all timetables and their entries
+    const timetables = [];
+    for (const ttId of timetableIds) {
+      const tt = await db.timetable.findUnique({
+        where: { id: ttId },
+        include: { entries: true },
+      });
+      if (tt) {
+        timetables.push(tt);
+      }
+    }
+
+    if (timetables.length === 0) {
+      return res.status(404).json({ error: 'No valid timetables found' });
+    }
+
+    const { sendForwardingEmails } = await import('../services/emailService.js');
+    const result = await sendForwardingEmails({
+      settings,
+      timetables,
+      teachers,
+      activities,
+      groups,
+      classrooms,
+      customMessage: customMessage || '',
+      headTeacherIds: headTeacherIds || [],
+      recipientTeacherIds: recipientTeacherIds || null,
+      emailType: emailType || 'schedule',
+      emailTheme: emailTheme || 'glassy-dark',
+      pdfTheme: pdfTheme || 'classic',
+    });
+
+    res.json(result);
+  } catch (e) { next(e); }
+});

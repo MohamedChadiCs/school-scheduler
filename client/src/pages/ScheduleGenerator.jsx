@@ -79,7 +79,20 @@ export default function ScheduleGenerator() {
 
   const byGroup = groups.map(g => {
     const ge = entries.filter(e => e.groupId === g.id);
-    const parseAllowedDays = str => { try { return JSON.parse(str); } catch { return [2,3,4,5,6]; } };
+    const parseAllowedDays = val => {
+      if (Array.isArray(val)) return val;
+      if (typeof val === 'string') {
+        try {
+          const parsed = JSON.parse(val);
+          if (Array.isArray(parsed)) return parsed;
+        } catch {
+          if (val.includes(',')) {
+            return val.split(',').map(Number);
+          }
+        }
+      }
+      return [2,3,4,5,6];
+    };
     const reqs = (g.weeklyRequirements || []).map(r => {
       const a = activities.find(x => x.id === r.activityId);
       const scheduledMins = ge.filter(e => e.activityId === r.activityId).reduce((sum, e) => {

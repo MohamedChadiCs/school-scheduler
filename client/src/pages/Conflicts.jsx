@@ -105,10 +105,16 @@ export default function Conflicts() {
                     <div key={i} className="px-4 py-3 flex items-start gap-3 hover:bg-black/3 dark:bg-white/3 transition-colors">
                       <AlertTriangle size={13} style={{ color: conf.color, flexShrink: 0, marginTop: 2 }} />
                       <div className="flex-1">
-                        <div className="text-sm text-surface-900/75 dark:text-white/75">{c.message}</div>
+                        <div className="text-sm text-surface-900/75 dark:text-white/75 font-medium">{c.message}</div>
+                        {c.reason && (
+                          <div className="text-xs text-amber-500/90 dark:text-amber-400/90 mt-1 flex gap-1">
+                            <span className="font-bold shrink-0">Problem:</span>
+                            <span>{c.reason}</span>
+                          </div>
+                        )}
                         {c.scheduled !== undefined && (
-                          <div className="text-xs text-surface-900/35 dark:text-white/35 mt-0.5 font-mono">
-                            Scheduled: {c.scheduled} / Required: {c.needed}
+                          <div className="text-[10px] text-surface-900/40 dark:text-white/40 mt-1 font-mono uppercase tracking-wider">
+                            Scheduled: {c.scheduled}h / Required: {c.needed}h
                           </div>
                         )}
                       </div>

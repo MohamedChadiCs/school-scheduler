@@ -393,6 +393,9 @@ export async function detectConflicts(timetableId) {
     }
   }
 
+  const teachers = prisma.teacher.findMany({ include: { activities: true } });
+  const classrooms = prisma.classroom.findMany();
+
   // Group study limits
   const groups = prisma.group.findMany({ include: { weeklyRequirements: { include: { activity: true } } } });
   for (const group of groups) {
@@ -414,7 +417,16 @@ export async function detectConflicts(timetableId) {
       if (scheduledMins < totalMinsNeeded) {
         const hrsNeeded = (totalMinsNeeded / 60).toFixed(1);
         const hrsScheduled = (scheduledMins / 60).toFixed(1);
-        conflicts.push({ type: 'unmet_requirement', message: `${group.name}: needs ${hrsNeeded}h of "Main Session", has ${hrsScheduled}h` });
+        
+        const mainTeacher = teachers.find(t => t.id === group.mainTeacherId);
+        let reason = 'Main teacher is likely fully booked, unavailable on group days, or no suitable rooms left.';
+        if (!mainTeacher) reason = 'The assigned Main Teacher no longer exists in the system.';
+        
+        conflicts.push({ 
+          type: 'unmet_requirement', 
+          message: `${group.name}: needs ${hrsNeeded}h of "Main Session", has ${hrsScheduled}h.`,
+          reason 
+        });
       }
     }
 
@@ -429,7 +441,25 @@ export async function detectConflicts(timetableId) {
       if (scheduledMins < totalMinsNeeded) {
         const hrsNeeded = (totalMinsNeeded / 60).toFixed(1);
         const hrsScheduled = (scheduledMins / 60).toFixed(1);
-        conflicts.push({ type: 'unmet_requirement', message: `${group.name}: needs ${hrsNeeded}h of "${req.activity?.name}", has ${hrsScheduled}h` });
+
+        const capTeachers = teachers.filter(t => t.activities?.some(ta => ta.activityId === req.activityId));
+        let reason = '';
+        if (capTeachers.length === 0) {
+          reason = 'No teachers are assigned to teach this activity.';
+        } else {
+          const capRooms = classrooms.filter(c => c.capacity >= group.studentCount);
+          if (capRooms.length === 0) {
+            reason = `No classrooms exist that are large enough for this group (${group.studentCount} students).`;
+          } else {
+            reason = 'Capable teachers or large enough rooms are fully booked, or availability clashes.';
+          }
+        }
+
+        conflicts.push({ 
+          type: 'unmet_requirement', 
+          message: `${group.name}: needs ${hrsNeeded}h of "${req.activity?.name}", has ${hrsScheduled}h.`,
+          reason 
+        });
       }
     }
   }

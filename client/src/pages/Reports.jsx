@@ -11,22 +11,24 @@ function minutesToHM(total) {
   return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 }
 
-function buildPrintHTML(tt, teachers, reportData, activities, groups, classrooms) {
+function buildPrintHTML(selectedTTs, teachers, reportData, activities, groups, classrooms) {
   const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
   const teacherRows = reportData.map(({ teacher, sessions, totalMinutes }) => {
     const sessionRows = sessions
       .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))
       .map(s => {
-        const act  = activities.find(x => x.id === s.activityId);
+        const act  = activities.find(x => x.id === s.activityId) || (s.activityId?.startsWith('main-') ? { name: 'Main Session', color: '#10b981' } : null);
         const grp  = groups.find(x => x.id === s.groupId);
         const room = classrooms.find(x => x.id === s.classroomId);
+        const ttName = s.timetableName || '—';
         return `<tr>
           <td>${ALL_DAYS[s.dayOfWeek] || ''}</td>
           <td>${s.startTime} – ${s.endTime}</td>
           <td>${act?.name || '—'}</td>
           <td>${grp?.name || '—'}</td>
           <td>${room?.name || '—'}</td>
+          <td>${ttName}</td>
         </tr>`;
       }).join('');
 
@@ -38,17 +40,28 @@ function buildPrintHTML(tt, teachers, reportData, activities, groups, classrooms
         </div>
         ${sessions.length > 0 ? `
         <table>
-          <thead><tr><th>Day</th><th>Time</th><th>Activity</th><th>Group</th><th>Room</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Time</th>
+              <th>Activity</th>
+              <th>Group</th>
+              <th>Room</th>
+              <th>Timetable</th>
+            </tr>
+          </thead>
           <tbody>${sessionRows}</tbody>
         </table>` : '<p class="no-sessions">No sessions scheduled.</p>'}
       </div>`;
   }).join('');
 
+  const ttNames = selectedTTs.map(t => t.name).join(', ');
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Teacher Report — ${tt.name}</title>
+<title>Combined Teacher Report</title>
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -59,7 +72,7 @@ function buildPrintHTML(tt, teachers, reportData, activities, groups, classrooms
   .teacher-header { display: flex; justify-content: space-between; align-items: center; background: #f5f5f5; border-left: 4px solid #b8860b; padding: 6pt 10pt; border-radius: 3pt; margin-bottom: 5pt; }
   .teacher-name { font-size: 11pt; font-weight: 700; }
   .teacher-stats { font-size: 8pt; color: #555; }
-  table { width: 100%; border-collapse: collapse; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
   th { background: #eee; border: 1px solid #ccc; padding: 4pt 6pt; font-size: 8pt; font-weight: 700; text-align: left; }
   td { border: 1px solid #ddd; padding: 3.5pt 6pt; font-size: 8pt; }
   tr:nth-child(even) td { background: #fafafa; }
@@ -68,8 +81,8 @@ function buildPrintHTML(tt, teachers, reportData, activities, groups, classrooms
 </style>
 </head>
 <body>
-<div class="report-title">📋 Teacher Report</div>
-<div class="report-meta">Timetable: <strong>${tt.name}</strong> &bull; Generated: ${dateStr} &bull; ${reportData.length} teachers</div>
+<div class="report-title">📋 Combined Teacher Report</div>
+<div class="report-meta">Timetable(s): <strong>${ttNames}</strong> &bull; Generated: ${dateStr} &bull; ${reportData.length} teachers</div>
 ${teacherRows}
 </body>
 </html>`;
@@ -88,7 +101,7 @@ function openPrintWindow(html, autoPrint = false) {
 
 export default function Reports() {
   const [timetables,  setTimetables]  = useState([]);
-  const [activeTTId,  setActiveTTId]  = useState('');
+  const [selectedTTIds, setSelectedTTIds] = useState([]);
   const [teachers,    setTeachers]    = useState([]);
   const [activities,  setActivities]  = useState([]);
   const [groups,      setGroups]      = useState([]);
@@ -107,25 +120,52 @@ export default function Reports() {
         api.get('/groups'),
         api.get('/classrooms'),
       ]);
-      setTimetables(tt.data);
-      setTeachers(t.data);
-      setActivities(a.data);
-      setGroups(g.data);
-      setClassrooms(r.data);
-      if (tt.data.length) setActiveTTId(tt.data[0].id);
+      const ttList = tt.data || [];
+      setTimetables(ttList);
+      setTeachers(t.data || []);
+      setActivities(a.data || []);
+      setGroups(g.data || []);
+      setClassrooms(r.data || []);
+      
+      if (ttList.length) {
+        const active = ttList.find(x => x.isActive);
+        setSelectedTTIds(active ? [active.id] : [ttList[0].id]);
+      }
     })();
   }, []);
 
-  const loadEntries = useCallback(async (ttId) => {
-    if (!ttId) return;
+  const loadEntries = useCallback(async (ttIds) => {
+    if (!ttIds || ttIds.length === 0) {
+      setEntries([]);
+      return;
+    }
     setLoading(true);
     try {
-      const { data } = await api.get(`/schedule?timetableId=${ttId}`);
-      setEntries(data);
+      const results = await Promise.all(
+        ttIds.map(id => api.get(`/schedule?timetableId=${id}`))
+      );
+      const allEntries = [];
+      results.forEach((res, index) => {
+        const ttId = ttIds[index];
+        const tt = timetables.find(t => t.id === ttId);
+        const ttName = tt ? tt.name : 'Unknown';
+        const entriesWithTTName = (res.data || []).map(entry => ({
+          ...entry,
+          timetableName: ttName
+        }));
+        allEntries.push(...entriesWithTTName);
+      });
+      setEntries(allEntries);
+    } catch (e) {
+      console.error('Failed to load entries', e);
     } finally { setLoading(false); }
-  }, []);
+  }, [timetables]);
 
-  useEffect(() => { loadEntries(activeTTId); }, [activeTTId, loadEntries]);
+  useEffect(() => {
+    if (timetables.length > 0) {
+      loadEntries(selectedTTIds);
+    }
+  }, [selectedTTIds, timetables.length, loadEntries]);
 
   // Build per-teacher report data
   const reportData = teachers
@@ -142,7 +182,7 @@ export default function Reports() {
     })
     .sort((a, b) => b.sessions.length - a.sessions.length);
 
-  const activeTT = timetables.find(t => t.id === activeTTId);
+  const selectedTTs = timetables.filter(t => selectedTTIds.includes(t.id));
 
   const totalSessions = reportData.reduce((s, r) => s + r.sessions.length, 0);
   const totalHours = reportData.reduce((s, r) => s + r.totalMinutes, 0);
@@ -156,8 +196,11 @@ export default function Reports() {
   const collapseAll = () => setExpanded({});
 
   const handlePrint = (autoPrint) => {
-    if (!activeTT) return;
-    const html = buildPrintHTML(activeTT, teachers, reportData, activities, groups, classrooms);
+    if (selectedTTs.length === 0) {
+      alert('Please select at least one timetable.');
+      return;
+    }
+    const html = buildPrintHTML(selectedTTs, teachers, reportData, activities, groups, classrooms);
     openPrintWindow(html, autoPrint);
   };
 
@@ -174,27 +217,51 @@ export default function Reports() {
           <p className="text-white/40 text-sm mt-1">Session count and working hours per teacher</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => handlePrint(false)} className="btn-secondary gap-2">
+          <button onClick={() => handlePrint(false)} className="btn-secondary gap-2" disabled={selectedTTIds.length === 0}>
             <FileDown size={15} /> Preview PDF
           </button>
-          <button onClick={() => handlePrint(true)} className="btn-primary gap-2">
+          <button onClick={() => handlePrint(true)} className="btn-primary gap-2" disabled={selectedTTIds.length === 0}>
             <Printer size={15} /> Print Report
           </button>
         </div>
       </div>
 
       {/* Controls */}
-      <div className="flex items-center gap-3 mb-5">
-        <div className="flex-1 max-w-xs">
-          <label className="label mb-1">Timetable</label>
-          <select className="select" value={activeTTId} onChange={e => setActiveTTId(e.target.value)}>
-            {timetables.length === 0 && <option value="">No timetables</option>}
-            {timetables.map(tt => (
-              <option key={tt.id} value={tt.id}>{tt.name}</option>
-            ))}
-          </select>
+      <div className="glass-panel p-5 mb-6 space-y-4">
+        <div>
+          <label className="label mb-2 block text-slate-300 font-medium">Select Timetable(s) to Include</label>
+          {timetables.length === 0 ? (
+            <p className="text-xs text-white/30 italic">No saved timetables found.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {timetables.map(tt => {
+                const isSelected = selectedTTIds.includes(tt.id);
+                return (
+                  <button
+                    key={tt.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedTTIds(prev => 
+                        prev.includes(tt.id)
+                          ? prev.filter(id => id !== tt.id)
+                          : [...prev, tt.id]
+                      );
+                    }}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+                      isSelected
+                        ? 'bg-amber-500/20 text-brand-400 border-amber-500/40 shadow-inner'
+                        : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    {tt.name} {tt.isActive && '• Active'}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-        <div className="flex-1 max-w-xs">
+
+        <div className="max-w-xs pt-2">
           <label className="label mb-1">Search Teacher</label>
           <div className="relative">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none" />
@@ -209,7 +276,7 @@ export default function Reports() {
       </div>
 
       {/* Summary Stats */}
-      {!loading && activeTT && (
+      {!loading && selectedTTs.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
           <div className="card p-4 flex items-center gap-4">
             <div className="w-10 h-10 rounded-xl bg-brand-500/15 border border-brand-500/20 flex items-center justify-center">
@@ -253,8 +320,8 @@ export default function Reports() {
       {/* Report List */}
       {loading ? (
         <div className="flex justify-center py-20"><Spinner size="lg" /></div>
-      ) : !activeTTId ? (
-        <div className="card p-12 text-center text-white/25 text-sm">Select a timetable above to view the report.</div>
+      ) : selectedTTIds.length === 0 ? (
+        <div className="card p-12 text-center text-white/25 text-sm">Select at least one timetable above to view the report.</div>
       ) : reportData.length === 0 ? (
         <div className="card p-12 text-center text-white/25 text-sm">No teachers found.</div>
       ) : (
@@ -313,12 +380,13 @@ export default function Reports() {
                             <th className="pb-2 text-left font-semibold pr-4">Time</th>
                             <th className="pb-2 text-left font-semibold pr-4">Activity</th>
                             <th className="pb-2 text-left font-semibold pr-4">Group</th>
-                            <th className="pb-2 text-left font-semibold">Room</th>
+                            <th className="pb-2 text-left font-semibold pr-4">Room</th>
+                            <th className="pb-2 text-left font-semibold">Timetable</th>
                           </tr>
                         </thead>
                         <tbody>
                           {sortedSessions.map((s, i) => {
-                            const act  = activities.find(x => x.id === s.activityId);
+                            const act  = activities.find(x => x.id === s.activityId) || (s.activityId?.startsWith('main-') ? { name: 'Main Session', color: '#10b981' } : null);
                             const grp  = groups.find(x => x.id === s.groupId);
                             const room = classrooms.find(x => x.id === s.classroomId);
                             const [sh, sm] = (s.startTime || '00:00').split(':').map(Number);
@@ -338,7 +406,8 @@ export default function Reports() {
                                   </span>
                                 </td>
                                 <td className="py-2 pr-4 text-white/60">{grp?.name || '—'}</td>
-                                <td className="py-2 text-white/50">{room?.name || '—'}</td>
+                                <td className="py-2 pr-4 text-white/50">{room?.name || '—'}</td>
+                                <td className="py-2 text-brand-400 font-medium">{s.timetableName || '—'}</td>
                               </tr>
                             );
                           })}
