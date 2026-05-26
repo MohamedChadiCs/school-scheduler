@@ -284,59 +284,79 @@
   to { opacity: 1; transform: translateX(0) }
 }
 
+/* Stepper step transition */
+.animate-step-in { animation: stepIn 0.28s var(--ease-out-expo) both; }
+@keyframes stepIn {
+  from { opacity: 0; transform: translateX(10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
 /* ─── Sidebar-specific transitions ─── */
 .sidebar-transition {
   transition-property: width, transform, opacity, box-shadow, border-color;
-  transition-duration: 420ms;
-  transition-timing-function: var(--ease-sidebar);
+  transition-duration: 250ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: width, transform;
+}
+
+.sidebar-closed {
+  transition-duration: 0ms !important;
+  opacity: 0;
 }
 
 .sidebar-nav-item {
-  transition: background 200ms var(--ease-in-out-smooth),
-              color 200ms var(--ease-in-out-smooth),
-              border-color 200ms var(--ease-in-out-smooth),
-              box-shadow 250ms var(--ease-in-out-smooth),
-              transform 200ms var(--ease-spring),
-              padding 350ms var(--ease-sidebar);
+  transition: background 150ms var(--ease-in-out-smooth),
+              color 150ms var(--ease-in-out-smooth),
+              border-color 150ms var(--ease-in-out-smooth),
+              box-shadow 150ms var(--ease-in-out-smooth),
+              transform 150ms var(--ease-spring),
+              padding 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
 }
 
 .sidebar-nav-item:hover {
-  transform: translateX(2px);
+  transform: translateX(4px);
 }
 
 .sidebar-nav-item:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 /* Nav label fade for sidebar collapse/expand */
 .nav-label {
-  transition: opacity 250ms var(--ease-in-out-smooth),
-              max-width 350ms var(--ease-sidebar),
-              margin 350ms var(--ease-sidebar);
   overflow: hidden;
   white-space: nowrap;
+  will-change: opacity, max-width, margin;
 }
 
 .nav-label-visible {
   opacity: 1;
   max-width: 200px;
+  /* When expanding: Delay the text appearance slightly so the sidebar opens first */
+  transition: opacity 250ms var(--ease-in-out-smooth) 100ms,
+              max-width 250ms cubic-bezier(0.4, 0, 0.2, 1) 50ms,
+              margin 250ms cubic-bezier(0.4, 0, 0.2, 1) 50ms;
 }
 
 .nav-label-hidden {
   opacity: 0;
   max-width: 0;
   margin-left: 0 !important;
+  /* When collapsing: Hide the text instantly to prevent any lag or overlap */
+  transition: none;
 }
 
 /* Sidebar backdrop */
 .sidebar-backdrop {
-  transition: opacity 350ms var(--ease-in-out-smooth),
-              backdrop-filter 350ms var(--ease-in-out-smooth);
+  transition: opacity 250ms var(--ease-in-out-smooth),
+              backdrop-filter 250ms var(--ease-in-out-smooth);
+  will-change: opacity;
 }
 
 /* Content area push */
 .content-push {
-  transition: padding-left 420ms var(--ease-sidebar);
+  transition: padding-left 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: padding-left;
 }
 
 /* Active nav glow pulse */

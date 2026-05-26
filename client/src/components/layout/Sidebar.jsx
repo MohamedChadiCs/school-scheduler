@@ -37,47 +37,53 @@ export default function Sidebar() {
   const translateClass = open ? 'translate-x-0' : '-translate-x-[calc(100%+24px)]';
 
   return (
-    <aside className={`fixed left-4 top-4 bottom-4 ${widthClass} bg-surface-950/70 border border-brand-500/15 flex flex-col z-50 backdrop-blur-2xl sidebar-transition shadow-[0_8px_32px_0_rgba(0,0,0,0.5)] rounded-2xl ${translateClass}`}>
+    <aside className={`fixed left-4 top-4 bottom-4 ${widthClass} bg-surface-950/70 border border-brand-500/15 flex flex-col z-50 backdrop-blur-2xl sidebar-transition shadow-[0_8px_32px_0_rgba(0,0,0,0.5)] rounded-2xl ${translateClass} ${!open ? 'sidebar-closed' : ''}`}>
 
       {/* Header */}
-      <div className={`border-b border-brand-500/10 flex items-center justify-center shrink-0 ${
-        mode === 'icons' ? 'py-4 px-2' : 'px-4 py-4'
+      <div className={`border-b border-brand-500/10 flex items-center shrink-0 transition-all duration-300 overflow-hidden ${
+        mode === 'icons' ? 'p-3 justify-center' : 'p-4 justify-between'
       }`}>
-        {mode === 'icons' ? (
+        <div className="flex items-center gap-3 shrink-0">
           <button
-            onClick={() => setMode('full')}
-            className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center shrink-0 border border-white/10 hover:scale-105 active:scale-95 transition-all"
-            title="Expand Sidebar"
+            onClick={() => mode === 'icons' && setMode('full')}
+            className={`flex items-center justify-center shrink-0 transition-all overflow-hidden ${
+              mode === 'icons' 
+                ? 'w-12 h-12 rounded-xl hover:scale-105 active:scale-95 cursor-pointer shadow-[0_0_12px_rgba(245,158,11,0.25)]' 
+                : 'w-9 h-9 rounded-lg cursor-default'
+            }`}
+            title={mode === 'icons' ? "Expand Sidebar" : ""}
           >
-            <img src={logo} alt="Logo" className="w-[26px] h-[26px] object-contain rounded-lg" />
+            <img 
+              src={logo} 
+              alt="Logo" 
+              className="w-full h-full object-cover transition-all" 
+            />
           </button>
-        ) : (
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-2">
-              <img src={logo} alt="Logo" className="w-[26px] h-[26px] rounded-lg border border-white/10 object-contain bg-white/5 shrink-0" />
-              <div>
-                <div className="font-display font-bold text-white text-[13px] leading-tight">Elite Academia</div>
-                <div className="text-white/40 text-[10px]">Admin Panel</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <button 
-                onClick={() => setMode('icons')}
-                className="p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-all border border-transparent hover:border-white/5"
-                title="Collapse to Icons"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button 
-                onClick={() => setOpen(false)}
-                className="lg:hidden p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-all border border-transparent hover:border-white/5"
-                title="Close Sidebar"
-              >
-                <X size={14} />
-              </button>
+          
+          <div className={`nav-label ${mode === 'icons' ? 'nav-label-hidden' : 'nav-label-visible'}`}>
+            <div className="flex flex-col justify-center">
+              <div className="font-display font-bold text-white text-[13px] leading-tight whitespace-nowrap">Elite Academia</div>
+              <div className="text-white/40 text-[10px] whitespace-nowrap">Admin Panel</div>
             </div>
           </div>
-        )}
+        </div>
+
+        <div className={`flex items-center gap-1 shrink-0 nav-label ${mode === 'icons' ? 'nav-label-hidden' : 'nav-label-visible'}`}>
+          <button 
+            onClick={() => setMode('icons')}
+            className="p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-all border border-transparent hover:border-white/5"
+            title="Collapse to Icons"
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <button 
+            onClick={() => setOpen(false)}
+            className="lg:hidden p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-all border border-transparent hover:border-white/5"
+            title="Close Sidebar"
+          >
+            <X size={14} />
+          </button>
+        </div>
       </div>
 
       {/* Nav list */}
@@ -128,37 +134,33 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer / Profile */}
-      <div className="px-2 py-3 border-t border-brand-500/10 shrink-0 sidebar-footer">
-        {mode === 'icons' ? (
-          <div className="flex flex-col items-center gap-2">
-            <div 
-              className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-inner shadow-white/20 cursor-default"
-              title={`${user?.name || 'Admin'} (${user?.email || ''})`}
-            >
-              {user?.name?.[0] || 'A'}
-            </div>
-            <button 
-              onClick={handleLogout} 
-              className="text-white/30 hover:text-red-400 transition-colors p-2 rounded-xl hover:bg-red-500/10 btn-press"
-              title="Logout"
-            >
-              <LogOut size={14} />
-            </button>
+      <div className={`border-t border-brand-500/10 shrink-0 sidebar-footer transition-all duration-300 flex ${
+        mode === 'icons' ? 'py-3 flex-col items-center gap-2' : 'px-2 py-3 items-center gap-2 bg-white/[0.01]'
+      }`}>
+        <div className={`rounded-lg bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-inner shadow-white/20 transition-all ${
+          mode === 'icons' ? 'w-8 h-8 cursor-default' : 'w-7 h-7 ml-2'
+        }`}
+        title={`${user?.name || 'Admin'} (${user?.email || ''})`}
+        >
+          {user?.name?.[0] || 'A'}
+        </div>
+
+        <div className={`nav-label flex-1 ${mode === 'icons' ? 'nav-label-hidden' : 'nav-label-visible'}`}>
+          <div className="flex flex-col min-w-0">
+            <div className="text-xs font-semibold text-white truncate">{user?.name || 'Admin'}</div>
+            <div className="text-[9px] text-white/40 truncate">{user?.email}</div>
           </div>
-        ) : (
-          <div className="flex items-center gap-2 px-2 py-1.5 rounded-xl bg-white/[0.03] border border-white/[0.04]">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-inner shadow-white/20">
-              {user?.name?.[0] || 'A'}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-white truncate">{user?.name || 'Admin'}</div>
-              <div className="text-[9px] text-white/40 truncate">{user?.email}</div>
-            </div>
-            <button onClick={handleLogout} className="text-white/30 hover:text-red-400 transition-colors p-1 rounded-lg hover:bg-red-500/10 btn-press" title="Logout">
-              <LogOut size={13} />
-            </button>
-          </div>
-        )}
+        </div>
+
+        <button 
+          onClick={handleLogout} 
+          className={`text-white/30 hover:text-red-400 transition-all rounded-xl hover:bg-red-500/10 btn-press shrink-0 flex items-center justify-center ${
+            mode === 'icons' ? 'p-2 w-8 h-8' : 'p-1.5 w-7 h-7 mr-2'
+          }`}
+          title="Logout"
+        >
+          <LogOut size={14} />
+        </button>
       </div>
     </aside>
   );

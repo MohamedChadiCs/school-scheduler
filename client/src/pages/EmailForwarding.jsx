@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Mail, Users, Save, CheckCircle, AlertTriangle, Send, Sparkles, Layout, Info } from 'lucide-react';
+import { Mail, Users, Save, CheckCircle, AlertTriangle, Send, Sparkles, Layout, Info, Check } from 'lucide-react';
 import api from '../utils/api.js';
 import Spinner from '../components/ui/Spinner.jsx';
-
+import Stepper, { Step } from '../components/ui/Stepper.jsx';
 
 const VISUAL_THEMES = [
   { id: 'glassy-dark', name: 'Glassy Dark', desc: 'Modern dark blue with soft glows', color: 'from-blue-900 to-slate-900 border-blue-500/30' },
@@ -84,6 +84,7 @@ export default function EmailForwarding() {
     setSelectedTimetableIds(prev =>
       prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
     );
+    setErrorMsg(''); // Clear errors when interacting
   };
 
   const toggleHeadTeacher = (id) => {
@@ -123,6 +124,18 @@ export default function EmailForwarding() {
     }
   };
 
+  const canNavigateNext = (step) => {
+    if (step === 1) {
+      if (selectedTimetableIds.length === 0) {
+        setErrorMsg('Please select at least one timetable to forward.');
+        return false;
+      }
+    }
+    setErrorMsg('');
+    setSuccessMsg('');
+    return true;
+  };
+
   const handleSendEmails = async () => {
     if (selectedTimetableIds.length === 0) {
       setErrorMsg('Please select at least one timetable to forward.');
@@ -160,360 +173,408 @@ export default function EmailForwarding() {
     );
   }
 
+  const selectedTimetablesData = timetables.filter(t => selectedTimetableIds.includes(t.id));
+  const selectedThemeData = VISUAL_THEMES.find(t => t.id === emailTheme);
+
   return (
-    <div className="space-y-6 animate-slide-up pb-12">
+    <div className="animate-slide-up pb-12 px-4 py-5 md:px-7 md:py-7">
       {/* Title */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="page-title flex items-center gap-2">
-            <Mail className="h-6 w-6 text-amber-500" />
-            Email Forwarding Center
-          </h1>
-          <p className="text-sm text-slate-400">
-            Send schedules and work reports wrapped in premium templates to teachers and designated Head Teachers.
-          </p>
+      <div className="flex flex-col justify-center items-center gap-2 mb-8">
+        <div className="h-14 w-14 rounded-2xl bg-amber-500/10 flex items-center justify-center border border-amber-500/20 shadow-[0_0_20px_rgba(245,158,11,0.15)]">
+          <Mail className="h-7 w-7 text-amber-500" />
         </div>
+        <h1 className="text-2xl font-display font-bold text-slate-200">
+          Email Forwarding
+        </h1>
+        <p className="text-sm text-slate-400 text-center max-w-lg">
+          Follow the steps below to send beautifully formatted schedules and work reports to teachers and Head Teachers.
+        </p>
       </div>
 
       {successMsg && (
-        <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-lg text-sm">
-          <CheckCircle className="h-4 w-4 shrink-0" />
-          <span>{successMsg}</span>
+        <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl text-sm animate-fade-in shadow-lg">
+          <CheckCircle className="h-5 w-5 shrink-0" />
+          <span className="font-medium">{successMsg}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 text-rose-400 p-4 rounded-lg text-sm">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{errorMsg}</span>
+        <div className="flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 text-rose-400 p-4 rounded-xl text-sm animate-shake shadow-lg">
+          <AlertTriangle className="h-5 w-5 shrink-0" />
+          <span className="font-medium">{errorMsg}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left column: Form configuration & saved timetables */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Timetables Selection */}
-          <div className="glass-panel p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-slate-200 flex items-center gap-2 border-b border-white/5 pb-2">
-              <Layout className="h-5 w-5 text-amber-500" />
-              1. Select Timetable(s) to Send
-            </h2>
-            <p className="text-xs text-slate-400">
-              Select one or more timetables. Personalized PDFs will be generated for each checked timetable.
-            </p>
-            {timetables.length === 0 ? (
-              <p className="text-sm text-slate-400 italic">No saved timetables found.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-48 overflow-y-auto pr-2">
-                {timetables.map((tt) => (
+      <div className="card p-4 md:p-8 w-full">
+        <Stepper
+          initialStep={1}
+          canNavigateNext={canNavigateNext}
+          onFinalStepCompleted={handleSendEmails}
+          nextButtonText="Continue"
+          backButtonText="Back"
+          finalButtonText="🚀 Send Emails"
+          saving={sending}
+        >
+          {/* Step 1: Content & Timetables */}
+          <Step>
+            <div className="space-y-6 animate-fade-in">
+              <div className="border-b border-white/5 pb-4 mb-4">
+                <h2 className="text-xl font-bold text-slate-200 flex items-center gap-2">
+                  <Layout className="h-5 w-5 text-amber-500" />
+                  Select Content
+                </h2>
+                <p className="text-sm text-slate-400 mt-1">
+                  Choose what type of content to send and select the target timetables.
+                </p>
+              </div>
+
+              <div>
+                <label className="label">1. What do you want to forward?</label>
+                <div className="grid grid-cols-2 gap-3">
                   <button
-                    key={tt.id}
-                    onClick={() => toggleTimetable(tt.id)}
-                    className={`flex items-center justify-between p-3 rounded-lg border text-left transition-all ${
-                      selectedTimetableIds.includes(tt.id)
-                        ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
-                        : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                    type="button"
+                    onClick={() => setEmailType('schedule')}
+                    className={`p-4 rounded-xl text-sm font-semibold transition-all border ${
+                      emailType === 'schedule' 
+                        ? 'bg-amber-500/10 border-amber-500/50 text-amber-400 ring-1 ring-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]' 
+                        : 'bg-slate-900/50 border-white/10 text-slate-400 hover:bg-slate-800 hover:border-white/20 hover:text-slate-200'
                     }`}
                   >
-                    <div>
-                      <div className="font-medium text-sm">{tt.name}</div>
-                      <div className="text-xs opacity-60">
-                        {tt._count?.entries || 0} entries {tt.isActive && '• Active'}
-                      </div>
-                    </div>
-                    <div className={`h-4 w-4 rounded border flex items-center justify-center ${
-                      selectedTimetableIds.includes(tt.id) ? 'bg-amber-500 border-amber-600 text-slate-900' : 'border-slate-500'
-                    }`}>
-                      {selectedTimetableIds.includes(tt.id) && '✓'}
-                    </div>
+                    Teacher Schedules
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Email Settings */}
-          <div className="glass-panel p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-slate-200 flex items-center gap-2 border-b border-white/5 pb-2">
-              <Sparkles className="h-5 w-5 text-amber-500" />
-              2. Custom Message & Theme Settings
-            </h2>
-
-            {/* Toggle types */}
-            <div className="grid grid-cols-2 gap-2 bg-slate-900/55 p-1 rounded-lg border border-white/5">
-              <button
-                type="button"
-                onClick={() => setEmailType('schedule')}
-                className={`py-2 px-3 rounded-md text-sm font-medium transition-all ${
-                  emailType === 'schedule' ? 'bg-amber-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Forward Schedules
-              </button>
-              <button
-                type="button"
-                onClick={() => setEmailType('report')}
-                className={`py-2 px-3 rounded-md text-sm font-medium transition-all ${
-                  emailType === 'report' ? 'bg-amber-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Forward Work Reports
-              </button>
-            </div>
-
-            {/* Custom Message Area */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                Email Message Text
-              </label>
-              <textarea
-                value={customMessage}
-                onChange={(e) => setCustomMessage(e.target.value)}
-                rows={6}
-                className="w-full bg-slate-900/60 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-amber-500/50 font-mono"
-                placeholder="Write your email body here..."
-              />
-              <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
-                <Info className="h-3 w-3 text-amber-500" />
-                You can use <code>[Teacher Name]</code> to automatically insert the recipient's name.
-              </p>
-            </div>
-
-            {/* Visual Themes */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                  3. Choose Email Theme
-                </label>
-                <div className="flex flex-col gap-2">
-                  {VISUAL_THEMES.map((theme) => (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      onClick={() => setEmailTheme(theme.id)}
-                      className={`flex flex-col p-2.5 rounded-lg border text-left transition-all bg-gradient-to-br ${theme.color} ${
-                        emailTheme === theme.id ? 'ring-2 ring-amber-500/80 border-transparent scale-[1.01]' : 'opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <span className="text-xs font-bold text-slate-200">{theme.name}</span>
-                      <span className="text-[10px] text-slate-400 mt-0.5 leading-tight">{theme.desc}</span>
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setEmailType('report')}
+                    className={`p-4 rounded-xl text-sm font-semibold transition-all border ${
+                      emailType === 'report' 
+                        ? 'bg-amber-500/10 border-amber-500/50 text-amber-400 ring-1 ring-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]' 
+                        : 'bg-slate-900/50 border-white/10 text-slate-400 hover:bg-slate-800 hover:border-white/20 hover:text-slate-200'
+                    }`}
+                  >
+                    Work Reports
+                  </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                  4. Choose PDF Layout Theme
-                </label>
-                <div className="flex flex-col gap-2">
-                  {PDF_THEMES.map((theme) => (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      onClick={() => setPdfTheme(theme.id)}
-                      className={`flex flex-col p-2.5 rounded-lg border text-left transition-all bg-gradient-to-br ${theme.color} ${
-                        pdfTheme === theme.id ? 'ring-2 ring-amber-500/80 border-transparent scale-[1.01]' : 'opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <span className="text-xs font-bold text-slate-200">{theme.name}</span>
-                      <span className="text-[10px] text-slate-400 mt-0.5 leading-tight">{theme.desc}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Send triggers */}
-            <div className="pt-2">
-              <button
-                type="button"
-                disabled={sending || selectedTimetableIds.length === 0}
-                onClick={handleSendEmails}
-                className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-semibold py-3 px-4 rounded-lg flex items-center justify-center gap-2 hover:from-amber-400 hover:to-orange-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {sending ? (
-                  <>
-                    <Spinner size="sm" /> Sending Forwarded Emails...
-                  </>
+                <label className="label">2. Select Timetable(s)</label>
+                {timetables.length === 0 ? (
+                  <div className="p-6 bg-slate-900/50 rounded-xl border border-white/5 text-center">
+                    <p className="text-sm text-slate-400 italic">No saved timetables found. Please generate one first.</p>
+                  </div>
                 ) : (
-                  <>
-                    <Send className="h-4 w-4" /> Send Forwarded Emails
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right column: Recipient Options & Roles */}
-        <div className="space-y-6">
-          <div className="glass-panel p-6 space-y-4">
-            <div className="flex flex-col gap-1 border-b border-white/5 pb-2">
-              <h2 className="text-lg font-semibold text-slate-200 flex items-center gap-2">
-                <Users className="h-5 w-5 text-amber-500" />
-                Recipient Directory & Options
-              </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Check <strong>Send</strong> to email the teacher (uncheck to exclude/mute). Check <strong>Head</strong> to designate them as a Head Teacher (attaches the full school timetable).
-              </p>
-            </div>
-
-            {/* Search and Bulk Actions */}
-            <div className="space-y-3">
-              <input
-                type="text"
-                value={teacherSearch}
-                onChange={(e) => setTeacherSearch(e.target.value)}
-                placeholder="Search teachers by name or email..."
-                className="w-full bg-slate-900/60 border border-white/10 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500/50"
-              />
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSelectAllRecipients}
-                  className="text-[10px] bg-slate-800/80 hover:bg-slate-750 text-slate-300 px-2 py-1 rounded border border-white/5 transition-all"
-                >
-                  Inform All
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSelectNoneRecipients}
-                  className="text-[10px] bg-slate-800/80 hover:bg-slate-750 text-slate-300 px-2 py-1 rounded border border-white/5 transition-all"
-                >
-                  Mute All (Do Not Inform)
-                </button>
-              </div>
-            </div>
-
-            <div className="max-h-[380px] overflow-y-auto border border-white/5 rounded-lg bg-slate-900/30 p-2 divide-y divide-white/5">
-              {teachers.filter(t =>
-                t.name.toLowerCase().includes(teacherSearch.toLowerCase()) ||
-                (t.email && t.email.toLowerCase().includes(teacherSearch.toLowerCase()))
-              ).length === 0 ? (
-                <p className="text-sm text-slate-400 italic p-3 text-center">
-                  {teachers.length === 0 ? 'No teachers registered.' : 'No teachers match search.'}
-                </p>
-              ) : (
-                teachers.filter(t =>
-                  t.name.toLowerCase().includes(teacherSearch.toLowerCase()) ||
-                  (t.email && t.email.toLowerCase().includes(teacherSearch.toLowerCase()))
-                ).map((teacher) => {
-                  const hasEmail = teacher.email && teacher.email.includes('@');
-                  const isRecipient = recipientTeacherIds.includes(teacher.id);
-                  const isHead = headTeacherIds.includes(teacher.id);
-
-                  return (
-                    <div key={teacher.id} className={`flex items-center justify-between py-2.5 px-2 hover:bg-white/5 transition-all rounded ${!isRecipient ? 'opacity-55' : ''}`}>
-                      <div className="flex flex-col min-w-0 pr-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-medium text-slate-200 truncate">{teacher.name}</span>
-                          {teacher.isHeadTeacher && (
-                            <span className="text-[9px] bg-amber-500/10 text-amber-400 px-1 py-0.5 rounded border border-amber-500/20 font-semibold uppercase">
-                              Head
-                            </span>
-                          )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+                    {timetables.map((tt) => (
+                      <button
+                        key={tt.id}
+                        onClick={() => toggleTimetable(tt.id)}
+                        className={`flex items-start justify-between p-4 rounded-xl border text-left transition-all ${
+                          selectedTimetableIds.includes(tt.id)
+                            ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
+                            : 'bg-slate-900/50 border-white/10 text-slate-300 hover:bg-white/10 hover:border-white/20'
+                        }`}
+                      >
+                        <div className="flex-1 min-w-0 pr-3">
+                          <div className="font-semibold text-sm truncate leading-tight mb-1">{tt.name}</div>
+                          <div className="text-xs opacity-60 flex items-center gap-2">
+                            <span>{tt._count?.entries || 0} entries</span>
+                            {tt.isActive && <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[9px] uppercase">Active</span>}
+                          </div>
                         </div>
-                        <span className={`text-[10px] truncate ${hasEmail ? 'text-slate-500' : 'text-rose-400 flex items-center gap-0.5'}`}>
-                          {!hasEmail && <AlertTriangle className="h-2.5 w-2.5 shrink-0" />}
-                          {teacher.email || 'No email registered'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-4 shrink-0">
-                        {/* Send Toggle (Do Not Inform option) */}
-                        <label className="flex flex-col items-center gap-0.5 cursor-pointer">
-                          <span className="text-[9px] text-slate-400 select-none uppercase tracking-wider">Send</span>
-                          <input
-                            type="checkbox"
-                            checked={isRecipient}
-                            onChange={() => toggleRecipientTeacher(teacher.id)}
-                            disabled={!hasEmail}
-                            className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 h-4 w-4 disabled:opacity-30 disabled:cursor-not-allowed"
-                          />
-                        </label>
-
-                        {/* Head Teacher Designation Toggle */}
-                        <label className="flex flex-col items-center gap-0.5 cursor-pointer">
-                          <span className="text-[9px] text-slate-400 select-none uppercase tracking-wider">Head</span>
-                          <input
-                            type="checkbox"
-                            checked={isHead}
-                            onChange={() => toggleHeadTeacher(teacher.id)}
-                            className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 h-4 w-4"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="space-y-2 pt-2">
-              <button
-                onClick={handleSaveHeadTeachers}
-                disabled={savingHeadTeachers}
-                className="w-full bg-slate-800 hover:bg-slate-750 text-amber-400 border border-amber-500/20 py-2.5 px-3 rounded-lg flex items-center justify-center gap-2 transition-all disabled:opacity-50 text-sm font-medium"
-              >
-                {savingHeadTeachers ? (
-                  <>
-                    <Spinner size="sm" /> Saving Head Teacher Roles...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" /> Save Head Teacher Roles to DB
-                  </>
+                        <div className={`mt-0.5 h-5 w-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                          selectedTimetableIds.includes(tt.id) ? 'bg-amber-500 border-amber-600 text-slate-950' : 'border-slate-600 bg-slate-800'
+                        }`}>
+                          {selectedTimetableIds.includes(tt.id) && <Check size={14} className="stroke-[3]" />}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 )}
-              </button>
-              <p className="text-[10px] text-slate-400 italic text-center">
-                * Note: Email toggles (Send/Mute) are temporary for this forwarding run. Head status can be persisted to the DB.
-              </p>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
+          </Step>
 
-      {/* Progress & logs report */}
-      {sendResult && (
-        <div className="glass-panel p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-slate-200 border-b border-white/5 pb-2">
-            Sending Report & Logs
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-lg bg-emerald-500/5 border border-emerald-500/10">
-              <div className="text-xs text-slate-400 uppercase tracking-wider">Sent Successfully</div>
-              <div className="text-2xl font-bold text-emerald-400 mt-1">{sendResult.sent?.length || 0}</div>
-            </div>
-            <div className="p-4 rounded-lg bg-slate-900/50 border border-white/5">
-              <div className="text-xs text-slate-400 uppercase tracking-wider">Skipped or Failed</div>
-              <div className="text-2xl font-bold text-slate-300 mt-1">{sendResult.skipped?.length || 0}</div>
-            </div>
-          </div>
+          {/* Step 2: Message & Presentation */}
+          <Step>
+            <div className="space-y-6 animate-fade-in">
+              <div className="border-b border-white/5 pb-4 mb-4">
+                <h2 className="text-xl font-bold text-slate-200 flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-amber-500" />
+                  Presentation & Styling
+                </h2>
+                <p className="text-sm text-slate-400 mt-1">
+                  Customize the message and the visual aesthetic of the emails and PDFs.
+                </p>
+              </div>
 
-          <div className="space-y-2 mt-4">
-            <h3 className="text-sm font-semibold text-slate-300">Detailed Logs</h3>
-            <div className="max-h-60 overflow-y-auto border border-white/5 rounded-lg bg-slate-950/60 p-3 divide-y divide-white/5 font-mono text-xs">
-              {sendResult.sent?.map((s, idx) => (
-                <div key={`sent-${idx}`} className="py-1.5 flex items-center justify-between text-emerald-400">
-                  <span>✓ {s.name} ({s.email})</span>
-                  <span>Sent successfully</span>
+              <div>
+                <label className="label">Custom Email Message</label>
+                <textarea
+                  value={customMessage}
+                  onChange={(e) => setCustomMessage(e.target.value)}
+                  rows={5}
+                  className="input font-mono text-sm resize-y"
+                  placeholder="Dear [Teacher Name],\n\nAttached is your official schedule for the upcoming period..."
+                />
+                <p className="text-xs text-slate-400 mt-2 flex items-center gap-1.5 bg-amber-500/5 p-2 rounded-lg border border-amber-500/10">
+                  <Info className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                  <span>Use <code>[Teacher Name]</code> to automatically insert each recipient's name.</span>
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="label">Email Template Theme</label>
+                  <div className="flex flex-col gap-3">
+                    {VISUAL_THEMES.map((theme) => (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => setEmailTheme(theme.id)}
+                        className={`flex flex-col p-3 rounded-xl border text-left transition-all bg-gradient-to-br ${theme.color} ${
+                          emailTheme === theme.id ? 'ring-2 ring-amber-500 ring-offset-2 ring-offset-slate-950 border-transparent shadow-lg scale-[1.02]' : 'opacity-70 hover:opacity-100 hover:scale-[1.01]'
+                        }`}
+                      >
+                        <span className="text-sm font-bold text-slate-200">{theme.name}</span>
+                        <span className="text-xs text-slate-400 mt-1">{theme.desc}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              ))}
-              {sendResult.skipped?.map((s, idx) => (
-                <div key={`skipped-${idx}`} className="py-1.5 flex items-center justify-between text-rose-400">
-                  <span>⚠ {s.name}</span>
-                  <span>{s.reason}</span>
+
+                <div>
+                  <label className="label">PDF Document Layout</label>
+                  <div className="flex flex-col gap-3">
+                    {PDF_THEMES.map((theme) => (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => setPdfTheme(theme.id)}
+                        className={`flex flex-col p-3 rounded-xl border text-left transition-all bg-gradient-to-br ${theme.color} ${
+                          pdfTheme === theme.id ? 'ring-2 ring-amber-500 ring-offset-2 ring-offset-slate-950 border-transparent shadow-lg scale-[1.02]' : 'opacity-70 hover:opacity-100 hover:scale-[1.01]'
+                        }`}
+                      >
+                        <span className="text-sm font-bold text-slate-200">{theme.name}</span>
+                        <span className="text-xs text-slate-400 mt-1">{theme.desc}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              ))}
-              {(!sendResult.sent?.length && !sendResult.skipped?.length) && (
-                <div className="text-slate-500 italic py-2 text-center">No logs generated.</div>
+              </div>
+            </div>
+          </Step>
+
+          {/* Step 3: Recipients & Roles */}
+          <Step>
+            <div className="space-y-6 animate-fade-in">
+              <div className="border-b border-white/5 pb-4 mb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-200 flex items-center gap-2">
+                    <Users className="h-5 w-5 text-amber-500" />
+                    Recipients Directory
+                  </h2>
+                  <p className="text-sm text-slate-400 mt-1">
+                    Select who will receive the email. Assign <strong>Head</strong> status to include the full school timetable.
+                  </p>
+                </div>
+                
+                <button
+                  onClick={handleSaveHeadTeachers}
+                  disabled={savingHeadTeachers}
+                  className="btn-secondary text-xs shrink-0 whitespace-nowrap"
+                >
+                  {savingHeadTeachers ? <Spinner size="xs" /> : <Save size={14} />}
+                  Save Roles to DB
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      value={teacherSearch}
+                      onChange={(e) => setTeacherSearch(e.target.value)}
+                      placeholder="Search teachers by name or email..."
+                      className="input pl-4"
+                    />
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleSelectAllRecipients}
+                      className="btn-secondary text-xs"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSelectNoneRecipients}
+                      className="btn-secondary text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 hover:border-rose-500/20"
+                    >
+                      Clear All
+                    </button>
+                  </div>
+                </div>
+
+                <div className="max-h-[350px] overflow-y-auto border border-white/5 rounded-xl bg-slate-900/40 p-2 divide-y divide-white/5 custom-scrollbar">
+                  {teachers.filter(t =>
+                    t.name.toLowerCase().includes(teacherSearch.toLowerCase()) ||
+                    (t.email && t.email.toLowerCase().includes(teacherSearch.toLowerCase()))
+                  ).length === 0 ? (
+                    <div className="py-8 text-center text-slate-400 text-sm italic">
+                      {teachers.length === 0 ? 'No teachers found in database.' : 'No teachers match your search.'}
+                    </div>
+                  ) : (
+                    teachers.filter(t =>
+                      t.name.toLowerCase().includes(teacherSearch.toLowerCase()) ||
+                      (t.email && t.email.toLowerCase().includes(teacherSearch.toLowerCase()))
+                    ).map((teacher) => {
+                      const hasEmail = teacher.email && teacher.email.includes('@');
+                      const isRecipient = recipientTeacherIds.includes(teacher.id);
+                      const isHead = headTeacherIds.includes(teacher.id);
+
+                      return (
+                        <div key={teacher.id} className={`flex items-center justify-between py-3 px-3 hover:bg-white/5 transition-colors rounded-lg ${!isRecipient ? 'opacity-60 grayscale-[30%]' : ''}`}>
+                          <div className="flex flex-col min-w-0 pr-4">
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <span className="text-sm font-bold text-slate-200 truncate">{teacher.name}</span>
+                              {isHead && (
+                                <span className="text-[9px] bg-amber-500/15 text-amber-400 px-1.5 py-0.5 rounded-md border border-amber-500/30 font-bold uppercase tracking-wider">
+                                  Head
+                                </span>
+                              )}
+                            </div>
+                            <span className={`text-[11px] truncate flex items-center gap-1 ${hasEmail ? 'text-slate-400' : 'text-rose-400/80'}`}>
+                              {!hasEmail && <AlertTriangle className="h-3 w-3 shrink-0" />}
+                              {teacher.email || 'Missing email address'}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-5 shrink-0 bg-slate-950/40 p-1.5 rounded-lg border border-white/5">
+                            {/* Send Toggle */}
+                            <label className="flex items-center gap-2 cursor-pointer group px-2">
+                              <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-300 uppercase tracking-wider select-none">Send</span>
+                              <input
+                                type="checkbox"
+                                checked={isRecipient}
+                                onChange={() => toggleRecipientTeacher(teacher.id)}
+                                disabled={!hasEmail}
+                                className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 h-4 w-4 disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
+                              />
+                            </label>
+
+                            <div className="w-px h-5 bg-white/10" />
+
+                            {/* Head Toggle */}
+                            <label className="flex items-center gap-2 cursor-pointer group px-2">
+                              <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-300 uppercase tracking-wider select-none">Head</span>
+                              <input
+                                type="checkbox"
+                                checked={isHead}
+                                onChange={() => toggleHeadTeacher(teacher.id)}
+                                className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 h-4 w-4 cursor-pointer"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          </Step>
+
+          {/* Step 4: Review & Send */}
+          <Step>
+            <div className="space-y-6 animate-fade-in">
+              <div className="border-b border-white/5 pb-4 mb-4 text-center">
+                <div className="inline-flex h-12 w-12 rounded-full bg-emerald-500/10 items-center justify-center mb-3 border border-emerald-500/20">
+                  <CheckCircle className="h-6 w-6 text-emerald-500" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-200">
+                  Review & Dispatch
+                </h2>
+                <p className="text-sm text-slate-400 mt-1 max-w-sm mx-auto">
+                  You are ready to begin the automated email forwarding process.
+                </p>
+              </div>
+
+              {!sendResult ? (
+                <div className="bg-slate-900/60 border border-white/10 rounded-2xl p-6 max-w-xl mx-auto space-y-4 shadow-inner">
+                  <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-white/5 pb-2 mb-3">Summary</h3>
+                  
+                  <div className="grid grid-cols-[100px_1fr] gap-y-3 text-sm">
+                    <div className="text-slate-500 font-medium">Content:</div>
+                    <div className="text-slate-200 font-bold capitalize">{emailType}s</div>
+                    
+                    <div className="text-slate-500 font-medium">Timetables:</div>
+                    <div className="text-slate-200 font-medium">
+                      {selectedTimetablesData.length > 0 
+                        ? selectedTimetablesData.map(t => t.name).join(', ') 
+                        : <span className="text-rose-400">None Selected</span>}
+                    </div>
+
+                    <div className="text-slate-500 font-medium">Recipients:</div>
+                    <div className="text-slate-200 font-medium">
+                      <span className="text-amber-400 font-bold">{recipientTeacherIds.length}</span> teachers selected
+                    </div>
+
+                    <div className="text-slate-500 font-medium">Theme:</div>
+                    <div className="text-slate-200 font-medium">{selectedThemeData?.name || emailTheme}</div>
+                  </div>
+
+                  <div className="pt-4 mt-2 border-t border-white/5">
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Clicking Complete will immediately begin generating PDFs and dispatching emails via SMTP. This process may take a few minutes depending on the number of recipients.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Results Dashboard */}
+                  <div className="grid grid-cols-2 gap-4 max-w-xl mx-auto">
+                    <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center">
+                      <div className="text-3xl font-display font-bold text-emerald-400 mb-1">{sendResult.sent?.length || 0}</div>
+                      <div className="text-[10px] text-emerald-500/80 uppercase tracking-widest font-bold">Successfully Sent</div>
+                    </div>
+                    <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 text-center">
+                      <div className="text-3xl font-display font-bold text-slate-300 mb-1">{sendResult.skipped?.length || 0}</div>
+                      <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Skipped / Failed</div>
+                    </div>
+                  </div>
+
+                  {/* Logs */}
+                  <div className="bg-slate-950/80 border border-white/5 rounded-xl overflow-hidden max-w-2xl mx-auto shadow-inner">
+                    <div className="bg-slate-900/50 px-4 py-2 border-b border-white/5 flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Execution Logs</span>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto p-4 font-mono text-xs space-y-2 custom-scrollbar">
+                      {sendResult.sent?.map((s, idx) => (
+                        <div key={`sent-${idx}`} className="flex items-start gap-3 text-emerald-400/90">
+                          <span className="text-emerald-500/50 select-none">[{new Date().toLocaleTimeString()}]</span>
+                          <span>✓ Sent successfully to <strong>{s.name}</strong> &lt;{s.email}&gt;</span>
+                        </div>
+                      ))}
+                      {sendResult.skipped?.map((s, idx) => (
+                        <div key={`skipped-${idx}`} className="flex items-start gap-3 text-rose-400/90">
+                          <span className="text-rose-500/50 select-none">[{new Date().toLocaleTimeString()}]</span>
+                          <span>⚠ Skipped <strong>{s.name}</strong>: {s.reason}</span>
+                        </div>
+                      ))}
+                      {(!sendResult.sent?.length && !sendResult.skipped?.length) && (
+                        <div className="text-slate-500 italic text-center py-4">No operations were logged.</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </Step>
+
+        </Stepper>
+      </div>
     </div>
   );
 }

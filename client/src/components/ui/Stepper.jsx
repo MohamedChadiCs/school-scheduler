@@ -17,8 +17,9 @@ export default function Stepper({
   nextButtonProps = {},
   backButtonText = 'Back',
   nextButtonText = 'Continue',
+  finalButtonText = 'Complete',
   disableStepIndicators = false,
-  canNavigateNext = () => true, // custom validation hook
+  canNavigateNext = () => true,
   ...rest
 }) {
   const [currentStep, setCurrentStep] = useState(initialStep);
@@ -114,32 +115,27 @@ export default function Stepper({
         })}
       </div>
 
-      {/* Content wrapper with smooth slide transition */}
-      <div className="relative overflow-hidden w-full mb-6">
-        <div 
-          className="flex transition-transform duration-300 ease-out"
-          style={{ 
-            transform: `translateX(-${(currentStep - 1) * (100 / totalSteps)}%)`,
-            width: `${totalSteps * 100}%`
-          }}
+      {/* Content: only render the active step */}
+      <div className="w-full mb-6" style={{ minHeight: '320px' }}>
+        <div
+          key={currentStep}
+          className="w-full animate-step-in"
         >
-          {stepsArray.map((child, idx) => (
-            <div key={idx} className="w-full shrink-0 px-1" style={{ width: `${100 / totalSteps}%` }}>
-              {child}
-            </div>
-          ))}
+          {stepsArray[currentStep - 1]}
         </div>
       </div>
 
       {/* Footer Nav */}
       {!isCompleted && (
-        <div className={`flex items-center pt-2 gap-3 ${rest.onClose || currentStep !== 1 ? 'justify-between' : 'justify-end'} ${footerClassName}`}>
+        <div className={`flex items-center pt-4 gap-3 border-t border-white/5 ${
+          rest.onClose || currentStep !== 1 ? 'justify-between' : 'justify-end'
+        } ${footerClassName}`}>
           {currentStep !== 1 ? (
             <button
               type="button"
               onClick={handleBack}
-              className="btn-secondary flex-1 sm:flex-initial justify-center"
               {...backButtonProps}
+              className={`btn-secondary flex-1 sm:flex-initial justify-center ${backButtonProps.className || ''}`}
             >
               {backButtonText}
             </button>
@@ -157,11 +153,11 @@ export default function Stepper({
           <button 
             type="button"
             disabled={rest.saving}
-            onClick={isLastStep ? handleComplete : handleNext} 
-            className="btn-primary flex-1 sm:flex-initial justify-center min-w-[100px]" 
+            onClick={isLastStep ? handleComplete : handleNext}
             {...nextButtonProps}
+            className={`btn-primary flex-1 sm:flex-initial justify-center min-w-[120px] ${nextButtonProps.className || ''}`}
           >
-            {rest.saving ? <span className="animate-pulse">Saving...</span> : isLastStep ? 'Complete' : nextButtonText}
+            {rest.saving ? <span className="animate-pulse">Saving...</span> : isLastStep ? finalButtonText : nextButtonText}
           </button>
         </div>
       )}

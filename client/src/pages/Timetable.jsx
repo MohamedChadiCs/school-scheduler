@@ -11,28 +11,34 @@ function timeToMinutes(t) { const [h,m] = t.split(':').map(Number); return h*60+
 function minutesToTime(m) { return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; }
 
 /* ── Print/PDF helper ─────────────────────────────────────────────────────── */
-function buildPrintHTML({ title, entries, activities, teachers, groups, classrooms, filtered }) {
+function buildPrintHTML({ title, entries, activities, teachers, groups, classrooms, filtered, displayTimes, skipCells, cellSpans, getDuration }) {
   const usedDays  = [...new Set(filtered.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
   const displayDays = usedDays.length ? usedDays : [2,3,4,5,6];
-  const usedTimes = [...new Set(filtered.map(e => e.startTime))].sort();
-  const displayTimes = usedTimes.length ? usedTimes : TIME_SLOTS.slice(0,9);
+  const times = displayTimes || [...new Set(filtered.map(e => e.startTime))].sort();
 
   const dayHeaders = displayDays.map(d => `<th>${ALL_DAYS[d]}</th>`).join('');
-  const rows = displayTimes.map(time => {
+  const rows = times.map(time => {
     const cells = displayDays.map(day => {
+      const key = `${day}-${time}`;
+      if (skipCells && skipCells.has(key)) return '';
+
       const evs = filtered.filter(e => e.dayOfWeek === day && e.startTime === time);
+      const span = cellSpans ? (cellSpans[key] || 1) : 1;
+
       const cards = evs.map(e => {
         const act  = activities.find(x=>x.id===e.activityId);
         const tch  = teachers.find(x=>x.id===e.teacherId);
         const grp  = groups.find(x=>x.id===e.groupId);
         const room = classrooms.find(x=>x.id===e.classroomId);
+        const dur  = getDuration ? getDuration(e) : (act?.durationMinutes || 60);
+        const displayEndTime = minutesToTime(timeToMinutes(e.startTime) + dur);
         return `<div class="ev" style="border-left:3px solid ${act?.color||'#6366f1'}">
           <b>${act?.name||''}</b>
           <div class="sub">${grp?.name||''} &middot; ${tch?.name||''}</div>
-          <div class="sub">${e.startTime}&ndash;${e.endTime} &middot; ${room?.name||''}</div>
+          <div class="sub sub-last">${e.startTime}&ndash;${displayEndTime} &middot; ${room?.name||''}</div>
         </div>`;
       }).join('');
-      return `<td>${cards}</td>`;
+      return `<td rowspan="${span}"><div class="td-inner">${cards}</div></td>`;
     }).join('');
     return `<tr><td class="time">${time}</td>${cells}</tr>`;
   }).join('');
@@ -45,20 +51,24 @@ function buildPrintHTML({ title, entries, activities, teachers, groups, classroo
 <meta charset="UTF-8">
 <title>${title}</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
   @page { size: A4 landscape; margin: 12mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #111; background: #fff; }
-  h1 { font-size: 13pt; margin-bottom: 2pt; }
-  .meta { font-size: 8pt; color: #666; margin-bottom: 8pt; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #1f2937; background: #fff; line-height: 1.4; }
+  h1 { font-size: 16pt; margin-bottom: 4pt; font-weight: 700; color: #111827; }
+  .meta { font-size: 8.5pt; color: #6b7280; margin-bottom: 12pt; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th { background: #f0f0f0; border: 1px solid #ccc; padding: 5pt 4pt; font-size: 8pt; font-weight: 700; text-align: center; }
-  td { border: 1px solid #ddd; padding: 3pt 4pt; vertical-align: top; }
-  td.time { width: 44pt; font-size: 7.5pt; color: #888; text-align: right; font-family: monospace; white-space: nowrap; }
-  .ev { border-radius: 3pt; padding: 2pt 4pt; margin-bottom: 2pt; background: #f7f7ff; page-break-inside: avoid; }
-  .ev b { font-size: 8pt; display: block; }
-  .sub { font-size: 7pt; color: #555; }
+  th { background: #f8fafc; border: 1px solid #e2e8f0; padding: 8pt 6pt; font-size: 8.5pt; font-weight: 600; text-align: center; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; }
+  td { border: 1px solid #e2e8f0; padding: 4pt; vertical-align: top; }
+  td.time { width: 50pt; font-size: 8pt; color: #64748b; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; padding-top: 8pt; padding-right: 6pt; }
+  .td-inner { display: flex; flex-direction: column; height: 100%; gap: 4pt; }
+  .ev { flex: 1; border-radius: 4pt; padding: 6pt 8pt; background: #f8fafc; page-break-inside: avoid; border: 1px solid rgba(0,0,0,0.04); box-shadow: 0 1px 2px rgba(0,0,0,0.02); display: flex; flex-direction: column; }
+  .ev b { font-size: 8.5pt; display: block; font-weight: 600; color: #0f172a; margin-bottom: 2pt; }
+  .sub { font-size: 7.5pt; color: #475569; margin-top: 1.5pt; }
+  .sub-last { flex: 1; }
   @media print {
     body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .ev { box-shadow: none; border: 1px solid #f1f5f9; }
   }
 </style>
 </head>
@@ -257,7 +267,7 @@ export default function Timetable() {
 
   const activeTT     = timetables.find(t => t.id === activeTTId);
   const ttEntries    = entries.filter(e => e.timetableId === activeTTId);
-  const filtered     = ttEntries
+  let filtered     = ttEntries
     .filter(e => {
       if (!filterGroup || filterGroup === 'all') return true;
       const g = groups.find(x => x.id === e.groupId);
@@ -278,12 +288,99 @@ export default function Timetable() {
       return matchesCourse && matchesCategory;
     });
 
+  const getDuration = (e) => {
+    if (e._mergedDuration) return e._mergedDuration;
+    const a = activities.find(x => x.id === e.activityId);
+    if (a?.durationMinutes) return a.durationMinutes;
+    if (e.endTime && e.startTime) return timeToMinutes(e.endTime) - timeToMinutes(e.startTime);
+    return 60;
+  };
+
+  const mergeEntries = (entries) => {
+    const sorted = [...entries].sort((a,b) => {
+      if (a.dayOfWeek !== b.dayOfWeek) return a.dayOfWeek - b.dayOfWeek;
+      return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);
+    });
+    
+    const merged = [];
+    let current = null;
+    
+    sorted.forEach(entry => {
+      if (!current) {
+        current = { ...entry };
+      } else {
+        const currentEndM = timeToMinutes(current.startTime) + getDuration(current);
+        const entryStartM = timeToMinutes(entry.startTime);
+        
+        const isSameDay = current.dayOfWeek === entry.dayOfWeek;
+        const isContiguous = currentEndM === entryStartM;
+        const isSameProps = current.activityId === entry.activityId &&
+                            current.teacherId === entry.teacherId &&
+                            current.groupId === entry.groupId &&
+                            current.classroomId === entry.classroomId;
+                            
+        if (isSameDay && isContiguous && isSameProps) {
+           current._mergedDuration = (current._mergedDuration || getDuration(current)) + getDuration(entry);
+        } else {
+           merged.push(current);
+           current = { ...entry };
+        }
+      }
+    });
+    if (current) merged.push(current);
+    return merged;
+  };
+
+  filtered = mergeEntries(filtered);
+
   const usedDays    = [...new Set(filtered.map(e => e.dayOfWeek))].sort((a,b)=>a-b);
   const displayDays = usedDays.length ? usedDays : [2,3,4,5,6];
   const usedTimes   = [...new Set(filtered.map(e => e.startTime))].sort();
-  const displayTimes= usedTimes.length ? usedTimes : TIME_SLOTS.slice(0,9);
+  
+  let minIdx = 0, maxIdx = 8;
+  if (filtered.length > 0) {
+    let minM = 24*60, maxM = 0;
+    filtered.forEach(e => {
+      const s = timeToMinutes(e.startTime);
+      const m = s + getDuration(e);
+      if (s < minM) minM = s;
+      if (m > maxM) maxM = m;
+    });
+    
+    const startStr = minutesToTime(minM);
+    const startIdx = TIME_SLOTS.indexOf(startStr);
+    
+    const endStr = minutesToTime(maxM);
+    let endIdx = TIME_SLOTS.indexOf(endStr);
+    if (endIdx === -1) {
+       const h = Math.ceil(maxM/60);
+       endIdx = TIME_SLOTS.indexOf(`${String(h).padStart(2,'0')}:00`);
+    }
+    
+    if (startIdx !== -1) minIdx = startIdx;
+    if (endIdx !== -1) maxIdx = Math.max(minIdx, endIdx - 1);
+  }
+  const displayTimes = TIME_SLOTS.slice(minIdx, maxIdx + 1);
 
   const cell = (day,time) => filtered.filter(e => e.dayOfWeek===day && e.startTime===time);
+
+  const skipCells = new Set();
+  const cellSpans = {};
+  filtered.forEach(e => {
+    const dur = getDuration(e);
+    const span = Math.max(1, Math.ceil(dur / 60));
+    if (span > 1) {
+      const key = `${e.dayOfWeek}-${e.startTime}`;
+      cellSpans[key] = Math.max(span, cellSpans[key] || 1);
+      const startIdx = displayTimes.indexOf(e.startTime);
+      if (startIdx !== -1) {
+        for (let i = 1; i < span; i++) {
+          const nextTime = displayTimes[startIdx + i];
+          if (nextTime) skipCells.add(`${e.dayOfWeek}-${nextTime}`);
+        }
+      }
+    }
+  });
 
   const handleDrop = async (day, startTime) => {
     const dragged = entries.find(e => e.id === dragId);
@@ -299,7 +396,7 @@ export default function Timetable() {
   /* ── Print ── */
   const handlePrint = () => {
     const title = activeTT?.name || 'Timetable';
-    const html  = buildPrintHTML({ title, entries, activities, teachers, groups, classrooms, filtered });
+    const html  = buildPrintHTML({ title, entries, activities, teachers, groups, classrooms, filtered, displayTimes, skipCells, cellSpans, getDuration });
     openPrintWindow(html, true);
   };
 
@@ -309,7 +406,7 @@ export default function Timetable() {
     const dateStr = new Date().toISOString().slice(0,10);
     const filename = `schedule_${activeTTName.replace(/[^a-z0-9]/gi,'_')}_${dateStr}.pdf`;
     const title = activeTT?.name || 'Timetable';
-    const html  = buildPrintHTML({ title, entries, activities, teachers, groups, classrooms, filtered });
+    const html  = buildPrintHTML({ title, entries, activities, teachers, groups, classrooms, filtered, displayTimes, skipCells, cellSpans, getDuration });
 
     // Inject auto-print + title so browser uses filename when saving as PDF
     const pdfHtml = html.replace(
@@ -441,59 +538,71 @@ export default function Timetable() {
         <div className="card p-2 overflow-x-auto">
           <div style={{ display:'grid', gridTemplateColumns:`68px repeat(${displayDays.length},1fr)`, gap:2, minWidth:500 }}>
             {/* Day headers */}
-            <div />
-            {displayDays.map(d => (
-              <div key={d} className="bg-black/5 dark:bg-white/5 text-surface-900/50 dark:text-white/50" style={{ borderRadius:8, padding:'8px 0', textAlign:'center', fontSize:11, fontWeight:800, textTransform:'uppercase', letterSpacing:'0.05em' }}>
+            <div style={{ gridColumn: 1, gridRow: 1 }} />
+            {displayDays.map((d, i) => (
+              <div key={d} className="bg-black/5 dark:bg-white/5 text-surface-900/50 dark:text-white/50" style={{ gridColumn: i + 2, gridRow: 1, borderRadius:8, padding:'8px 0', textAlign:'center', fontSize:11, fontWeight:800, textTransform:'uppercase', letterSpacing:'0.05em' }}>
                 {ALL_DAYS[d]}
               </div>
             ))}
 
             {/* Time rows */}
-            {displayTimes.map(time => (
-              <>
-                <div key={`t${time}`} className="text-surface-900/40 dark:text-white/30" style={{ fontSize:10, fontFamily:'monospace', display:'flex', alignItems:'flex-start', justifyContent:'flex-end', paddingRight:6, paddingTop:7 }}>
+            {displayTimes.flatMap((time, tIdx) => {
+              const row = tIdx + 2;
+              const elements = [];
+              
+              elements.push(
+                <div key={`t${time}`} className="text-surface-900/40 dark:text-white/30" style={{ gridColumn: 1, gridRow: row, fontSize:10, fontFamily:'monospace', display:'flex', alignItems:'flex-start', justifyContent:'flex-end', paddingRight:6, paddingTop:7 }}>
                   {time}
                 </div>
-                {displayDays.map(day => {
-                  const evs = cell(day, time);
-                  const isDrop = dropTarget?.day===day && dropTarget?.time===time;
-                  return (
-                    <div key={`${day}-${time}`}
-                      className={`transition-all ${isDrop?'bg-brand-500/15 border-brand-500/40':'bg-black/5 dark:bg-white/5 border-transparent hover:border-black/10 dark:hover:border-brand-500/25'}`}
-                      style={{ minHeight:64, borderRadius:8, borderWidth:1, padding:evs.length?3:4, cursor:'pointer' }}
-                      onClick={() => { if (!dragId && !evs.length) setSessionModal({ type:'new', day }); }}
-                      onDragOver={e => { e.preventDefault(); setDropTarget({ day, time }); }}
-                      onDragLeave={() => setDropTarget(null)}
-                      onDrop={() => handleDrop(day, time)}
-                    >
-                      {evs.map(e => {
-                        const a = activities.find(x=>x.id===e.activityId) || (e.activityId.startsWith('main-') ? { name: 'Main Session', color: '#10b981' } : null);
-                        const t = teachers.find(x=>x.id===e.teacherId);
-                        const g = groups.find(x=>x.id===e.groupId);
-                        const r = classrooms.find(x=>x.id===e.classroomId);
-                        const dur = a?.durationMinutes || (timeToMinutes(e.endTime)-timeToMinutes(e.startTime));
-                        const eventColor = t?.color || a?.color || '#10b981';
-                        return (
-                          <div key={e.id} draggable
-                            onDragStart={ev=>{ ev.stopPropagation(); setDragId(e.id); }}
-                            onDragEnd={()=>{ setDragId(null); setDropTarget(null); }}
-                            onClick={ev=>{ ev.stopPropagation(); setSessionModal({ type:'edit', session:e }); }}
-                            style={{ borderRadius:7, padding:'5px 7px', marginBottom:2, background:eventColor+'22', border:`1.5px solid ${eventColor}55`, cursor:'grab', userSelect:'none', opacity:dragId===e.id?0.4:1, transition:'opacity 0.1s' }}>
-                            <div style={{ fontSize:10, fontWeight:800, color:eventColor, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{a?.name}</div>
-                            <div className="text-surface-900/70 dark:text-white/70" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{g?.name} · {t?.name?.split(' ')[0]}</div>
-                            <div className="text-surface-900/50 dark:text-white/40" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>🏛 {r?.name} · {e.startTime}–{e.endTime}</div>
-                            <div className="text-surface-900/40 dark:text-white/30" style={{ fontSize:8, marginTop:2 }}>⏱ {dur}min</div>
-                          </div>
-                        );
-                      })}
-                      {!evs.length && (
-                        <div className="text-surface-900/10 dark:text-white/10" style={{ height:'100%', minHeight:44, display:'flex', alignItems:'center', justifyContent:'center', fontSize:20, fontWeight:200 }}>+</div>
-                      )}
-                    </div>
-                  );
-                })}
-              </>
-            ))}
+              );
+              
+              displayDays.forEach((day, dIdx) => {
+                const col = dIdx + 2;
+                const key = `${day}-${time}`;
+                if (skipCells.has(key)) return;
+
+                const evs = cell(day, time);
+                const isDrop = dropTarget?.day===day && dropTarget?.time===time;
+                const span = cellSpans[key] || 1;
+
+                elements.push(
+                  <div key={key}
+                    className={`transition-all ${isDrop?'bg-brand-500/15 border-brand-500/40':'bg-black/5 dark:bg-white/5 border-transparent hover:border-black/10 dark:hover:border-brand-500/25'}`}
+                    style={{ display:'flex', flexDirection:'column', gridColumn: col, gridRow: `${row} / span ${span}`, minHeight:64, borderRadius:8, borderWidth:1, padding:evs.length?3:4, cursor:'pointer' }}
+                    onClick={() => { if (!dragId && !evs.length) setSessionModal({ type:'new', day }); }}
+                    onDragOver={e => { e.preventDefault(); setDropTarget({ day, time }); }}
+                    onDragLeave={() => setDropTarget(null)}
+                    onDrop={() => handleDrop(day, time)}
+                  >
+                    {evs.map((e, eIdx) => {
+                      const a = activities.find(x=>x.id===e.activityId) || (e.activityId.startsWith('main-') ? { name: 'Main Session', color: '#10b981' } : null);
+                      const t = teachers.find(x=>x.id===e.teacherId);
+                      const g = groups.find(x=>x.id===e.groupId);
+                      const r = classrooms.find(x=>x.id===e.classroomId);
+                      const dur = getDuration(e);
+                      const displayEndTime = minutesToTime(timeToMinutes(e.startTime) + dur);
+                      const eventColor = t?.color || a?.color || '#10b981';
+                      return (
+                        <div key={e.id} draggable
+                          onDragStart={ev=>{ ev.stopPropagation(); setDragId(e.id); }}
+                          onDragEnd={()=>{ setDragId(null); setDropTarget(null); }}
+                          onClick={ev=>{ ev.stopPropagation(); setSessionModal({ type:'edit', session:e }); }}
+                          style={{ flex: 1, display:'flex', flexDirection:'column', borderRadius:7, padding:'5px 7px', marginBottom: eIdx < evs.length - 1 ? 2 : 0, background:eventColor+'22', border:`1.5px solid ${eventColor}55`, cursor:'grab', userSelect:'none', opacity:dragId===e.id?0.4:1, transition:'opacity 0.1s' }}>
+                          <div style={{ fontSize:10, fontWeight:800, color:eventColor, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{a?.name}</div>
+                          <div className="text-surface-900/70 dark:text-white/70" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{g?.name} · {t?.name?.split(' ')[0]}</div>
+                          <div className="text-surface-900/50 dark:text-white/40" style={{ fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flex: 1 }}>🏛 {r?.name} · {e.startTime}–{displayEndTime}</div>
+                          <div className="text-surface-900/40 dark:text-white/30" style={{ fontSize:8, marginTop:2 }}>⏱ {dur}min</div>
+                        </div>
+                      );
+                    })}
+                    {!evs.length && (
+                      <div className="text-surface-900/10 dark:text-white/10" style={{ height:'100%', minHeight:44, display:'flex', alignItems:'center', justifyContent:'center', fontSize:20, fontWeight:200 }}>+</div>
+                    )}
+                  </div>
+                );
+              });
+              return elements;
+            })}
           </div>
         </div>
       )}

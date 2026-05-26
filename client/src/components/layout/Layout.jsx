@@ -72,7 +72,7 @@ export default function Layout() {
             </button>
           </div>
           <div className="text-[10px] tracking-widest text-brand-400 font-bold font-display uppercase opacity-90 flex items-center gap-2">
-            <img src={logo} alt="Logo" className="w-5 h-5 rounded-md border border-white/10 object-cover shrink-0" />
+            <img src={logo} alt="Logo" className="w-7 h-7 rounded-lg overflow-hidden object-cover shrink-0" />
             Elite Academia
           </div>
         </header>
