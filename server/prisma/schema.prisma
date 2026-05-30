@@ -1,14 +1,218 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("admin")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  name        String
+  color       String   @default("#ec4899")
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  teachers    Teacher[]
+  activities  Activity[]
+  groups      Group[]
+}
+
+model Teacher {
+  id              String   @id @default(cuid())
+  name            String
+  email           String?  @unique
+  phone           String?
+  color           String   @default("#10b981")
+  maxHoursPerDay  Int      @default(6)
+  maxHoursPerWeek Int      @default(24)
+  availableDays   Int[]    @default([2, 3, 4, 5, 6])
+  courseId        String?
+  isHeadTeacher   Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  course          Course?  @relation(fields: [courseId], references: [id])
+  activities      TeacherActivity[]
+  availability    TeacherAvailability[]
+  scheduleEntries ScheduleEntry[]
+  mainGroups      Group[]  @relation("MainTeacher")
+}
+
+model TeacherActivity {
+  id         String   @id @default(cuid())
+  teacherId  String
+  activityId String
+  teacher    Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, activityId])
+}
+
+model TeacherAvailability {
+  id         String  @id @default(cuid())
+  teacherId  String
+  dayOfWeek  Int
+  available  Boolean @default(true)
+  teacher    Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, dayOfWeek])
+}
+
+model Activity {
+  id              String   @id @default(cuid())
+  name            String
+  color           String   @default("#6366f1")
+  durationMinutes Int      @default(60)
+  description     String?
+  courseId        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  course          Course?  @relation(fields: [courseId], references: [id])
+  teachers        TeacherActivity[]
+  requirements    WeeklyRequirement[]
+  scheduleEntries ScheduleEntry[]
+}
+
+model Group {
+  id               String   @id @default(cuid())
+  name             String
+  level            String?
+  studentCount     Int      @default(30)
+  allowedDays      Int[]    @default([2, 3, 4, 5, 6])
+  allowedStart     String   @default("08:00")
+  allowedEnd       String   @default("17:00")
+  weeklyHoursLimit Int      @default(40)
+  mainTeacherId    String?
+  mainSessionHours Int      @default(0)
+  courseId         String?
+  category         String   @default("kids")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  course           Course?  @relation(fields: [courseId], references: [id])
+  mainTeacher      Teacher? @relation("MainTeacher", fields: [mainTeacherId], references: [id])
+  weeklyRequirements WeeklyRequirement[]
+  scheduleEntries  ScheduleEntry[]
+}
+
+model WeeklyRequirement {
+  id              String   @id @default(cuid())
+  groupId         String
+  activityId      String
+  sessionsPerWeek Int      @default(1)
+  
+  group           Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  activity        Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, activityId])
+}
+
+model Classroom {
+  id              String   @id @default(cuid())
+  name            String
+  capacity        Int      @default(30)
+  building        String?
+  floor           Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  scheduleEntries ScheduleEntry[]
+}
+
+model Timetable {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isActive    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  entries     ScheduleEntry[]
+}
+
+model ScheduleEntry {
+  id          String   @id @default(cuid())
+  teacherId   String
+  activityId  String
+  groupId     String
+  classroomId String?
+  dayOfWeek   Int
+  slotIndex   Int      @default(0)
+  startTime   String?
+  endTime     String?
+  timetableId String
+  status      String   @default("scheduled")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  teacher     Teacher   @relation(fields: [teacherId], references: [id])
+  activity    Activity  @relation(fields: [activityId], references: [id])
+  group       Group     @relation(fields: [groupId], references: [id])
+  classroom   Classroom? @relation(fields: [classroomId], references: [id])
+  timetable   Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+}
+
+model Settings {
+  id          String   @id @default("singleton")
+  smtpHost    String   @default("")
+  smtpPort    Int      @default(587)
+  smtpUser    String   @default("")
+  smtpPass    String   @default("")
+  senderEmail String   @default("")
+  senderName  String   @default("SchoolSync")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Rule {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  ruleType    String   @default("soft")
+  enabled     Boolean  @default(true)
+  priority    Int      @default(5)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  blocks      RuleBlock[]
+  connections RuleConnection[]
+}
+
+model RuleBlock {
+  id        String   @id @default(cuid())
+  ruleId    String
+  blockType String?
+  blockKind String?
+  label     String?
+  value     String?
+  posX      Int?
+  posY      Int?
+  color     String?
+
+  rule      Rule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+}
+
+model RuleConnection {
+  id            String   @id @default(cuid())
+  ruleId        String
+  sourceBlockId String?
+  targetBlockId String?
+
+  rule          Rule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
 }
