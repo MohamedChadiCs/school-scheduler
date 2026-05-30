@@ -33,6 +33,22 @@ app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', creden
 app.use(morgan('dev'));
 app.use(express.json({ limit: '1mb' })); // limit payload size
 
+let isDbInitialized = false;
+
+app.use(async (req, res, next) => {
+  if (!isDbInitialized) {
+    try {
+      await initDb();
+      await seedIfEmpty();
+      isDbInitialized = true;
+    } catch (error) {
+      console.error('Failed to initialize database:', error);
+      return res.status(500).json({ error: 'Database initialization failed' });
+    }
+  }
+  next();
+});
+
 app.use('/api/auth', authRouter);
 app.use('/api/teachers', teachersRouter);
 app.use('/api/activities', activitiesRouter);
@@ -47,13 +63,11 @@ app.use('/api/settings', settingsRouter);
 
 app.use(errorHandler);
 
-async function start() {
-  await initDb();
-  await seedIfEmpty();
+if (process.env.NODE_ENV !== 'production') {
   app.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
-    console.log(`📦 Using embedded SQLite database`);
+    console.log(`📦 Using MongoDB database`);
   });
 }
 
-start().catch(console.error);
+export default app;

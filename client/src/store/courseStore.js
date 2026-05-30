@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import axios from 'axios';
+import api from '../utils/api.js';
 
-const API_URL = 'http://localhost:3001/api/courses';
+const API_URL = '/courses';
 
 export const useCourseStore = create((set) => ({
   courses: [],
@@ -11,7 +11,7 @@ export const useCourseStore = create((set) => ({
   fetchCourses: async () => {
     set({ isLoading: true });
     try {
-      const { data } = await axios.get(API_URL, { withCredentials: true });
+      const { data } = await api.get(API_URL, { withCredentials: true });
       set({ courses: data, error: null });
     } catch (error) {
       set({ error: error.response?.data?.error || 'Failed to fetch courses' });
@@ -22,7 +22,7 @@ export const useCourseStore = create((set) => ({
 
   addCourse: async (courseData) => {
     try {
-      const { data } = await axios.post(API_URL, courseData, { withCredentials: true });
+      const { data } = await api.post(API_URL, courseData, { withCredentials: true });
       set((state) => ({ courses: [...state.courses, data], error: null }));
     } catch (error) {
       set({ error: error.response?.data?.error || 'Failed to add course' });
@@ -32,7 +32,7 @@ export const useCourseStore = create((set) => ({
 
   updateCourse: async (id, courseData) => {
     try {
-      const { data } = await axios.put(`${API_URL}/${id}`, courseData, { withCredentials: true });
+      const { data } = await api.put(`${API_URL}/${id}`, courseData, { withCredentials: true });
       set((state) => ({
         courses: state.courses.map((c) => (c.id === id ? data : c)),
         error: null,
@@ -45,7 +45,7 @@ export const useCourseStore = create((set) => ({
 
   deleteCourse: async (id) => {
     try {
-      await axios.delete(`${API_URL}/${id}`, { withCredentials: true });
+      await api.delete(`${API_URL}/${id}`, { withCredentials: true });
       set((state) => ({
         courses: state.courses.filter((c) => c.id !== id),
         error: null,
